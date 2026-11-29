@@ -2,7 +2,9 @@
 
 pub mod feeds;
 pub mod intel;
+pub mod intel_cache;
 pub mod public_ip;
+pub mod route;
 
 use std::time::Duration;
 

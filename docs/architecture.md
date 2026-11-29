@@ -29,19 +29,24 @@ command line — sharing one monitoring engine.
 | `src/history.rs` | `Entry`, `History` (JSON Lines), plain-text log lines |
 | `src/net/public_ip.rs` | "What is my IP" providers with failover |
 | `src/net/intel.rs` | `IpIntel`, risk scoring, ip-api.com and ipwho.is clients |
-| `src/net/feeds.rs` | Downloaded blocklists, `IpSet` (single IPs + IPv4 CIDRs), disk cache |
+| `src/net/feeds.rs` | Downloaded blocklists, `IpSet` (single IPs + IPv4 CIDRs), disk cache, conditional refresh (ETag / If-Modified-Since) |
+| `src/net/route.rs` | The local route to the internet, read by "connecting" a UDP socket (nothing is sent) |
+| `src/net/intel_cache.rs` | Location lookups per address, kept a week in `cache/intel.json` |
 | `src/notify.rs` | Desktop notifications |
 | `src/demo.rs` | Sample data for `--demo` (RFC 5737 addresses only) |
-| `src/ui/mod.rs` | The egui app: dashboard, settings, dialogs |
+| `src/gui/` | **Windows:** the GPUI window (`app.rs` dashboard, settings, footer, dialogs; `input.rs` text field; `theme.rs` shared design tokens; `widgets.rs`). Native title bar, full-size caption buttons. Falls back to egui if it can't open; `--legacy-ui` forces egui |
+| `src/ui/mod.rs` | The egui app (Linux, macOS, `--legacy-ui`): dashboard, settings, dialogs |
 | `src/ui/theme.rs` | Palette, fonts (system UI font when available), widget styling |
 | `src/ui/widgets.rs` | Cards, pills, chips, vector status glyphs |
 | `src/ui/tray.rs` | Windows tray icon and menu |
 
 ## Threading
 
-- **Main thread** runs the eframe/winit event loop. `App::logic` is called every
-  frame *and* while the window is hidden (whenever something requests a repaint),
-  which is how tray actions still work when IPTrail lives in the tray.
+- **Main thread** runs the window's event loop. On Windows (GPUI) the monitor, the
+  updater and the tray wake the window through one channel; it redraws only then and
+  twice a minute for relative times, and not at all while hidden in the tray (tray
+  commands are still handled on wake-up). The egui window (`App::logic`) works as
+  before: it is called every frame and while hidden.
 - **`iptrail-monitor`** does all network and disk I/O. It never holds the state
   lock during a network call.
 - **Notification threads** are short-lived so a slow D-Bus/WinRT call can't stall
@@ -55,6 +60,25 @@ as a change — so a switch that happened while IPTrail was closed is not missed
 
 A failed check (all four providers down, no network) is reported in the footer
 and never recorded as a change.
+
+### When it checks
+
+The diagram above shows one check. What decides when checks happen:
+
+- **The route probe.** Every 3 s the worker asks the OS which local address it would
+  use to reach the internet (a UDP "connect", which sends nothing). A different answer
+  means a VPN came up or went down, Wi-Fi switched, or a cable was plugged in: the
+  public IP is checked at once. No answer at all means offline: checks wait for a route
+  instead of failing on a timer.
+- **Adaptive timer.** Otherwise checks run on the user's interval; with "check less
+  often while nothing changes" on (the default), the wait doubles after every four quiet
+  checks, up to 5 minutes. A change, an error, a new route or "Check now" resets it. At
+  the default 15 s this is about 300 requests a day instead of 5,760.
+- **Sleep.** When the wall clock jumps much further than the worker slept, the computer
+  was suspended: it checks right away.
+- **Lookups.** Location lookups are cached per address for 7 days (`cache/intel.json`);
+  feed flags are always worked out fresh from the local feeds. Lookups are spaced at
+  least 1.5 s apart, and ip-api.com is skipped for a minute after an HTTP 429.
 
 ## Risk verdict
 

@@ -125,7 +125,7 @@ impl InstallPrompt {
 // ---------------------------------------------------------------------------------------------
 
 #[derive(Clone, Debug)]
-enum State {
+pub enum UpdateStatus {
     Idle,
     Checking,
     UpToDate,
@@ -134,27 +134,33 @@ enum State {
     Ready(update::UpdateInfo, PathBuf),
     Error(String),
 }
+use UpdateStatus as State;
+
+/// Wakes whichever window shows the updater when its status changes (from a background thread).
+pub type Wake = Arc<dyn Fn() + Send + Sync>;
 
 /// Checks GitHub 10 s after start and every 6 hours, downloads into the install folder on request
 /// and applies the update with one more click. Only installed release builds update themselves.
+/// Works with either window: it only calls `wake` when something changed.
 pub struct Updater {
     state: Arc<Mutex<State>>,
     started: Instant,
     last_check: Option<Instant>,
+    wake: Wake,
 }
 
 impl Updater {
-    pub fn new() -> Self {
-        Self { state: Arc::new(Mutex::new(State::Idle)), started: Instant::now(), last_check: None }
+    pub fn new(wake: Wake) -> Self {
+        Self { state: Arc::new(Mutex::new(State::Idle)), started: Instant::now(), last_check: None, wake }
     }
 
-    fn enabled() -> bool {
+    pub fn enabled() -> bool {
         !cfg!(debug_assertions)
             && update::this_os_asset().is_some()
             && super::program_root().is_some_and(|r| super::is_install_root(&r))
     }
 
-    fn get(&self) -> State {
+    pub fn status(&self) -> State {
         self.state.lock().map(|s| s.clone()).unwrap_or(State::Idle)
     }
 
@@ -164,13 +170,13 @@ impl Updater {
         }
     }
 
-    pub fn check_now(&mut self, ctx: &egui::Context) {
-        if !Self::enabled() || matches!(self.get(), State::Checking | State::Downloading { .. }) {
+    pub fn check_now(&mut self) {
+        if !Self::enabled() || matches!(self.status(), State::Checking | State::Downloading { .. }) {
             return;
         }
         self.last_check = Some(Instant::now());
         Self::set(&self.state, State::Checking);
-        let (state, ctx) = (self.state.clone(), ctx.clone());
+        let (state, wake) = (self.state.clone(), self.wake.clone());
         std::thread::spawn(move || {
             let s = match update::check() {
                 Ok(Some(info)) => State::Available(info),
@@ -178,65 +184,74 @@ impl Updater {
                 Err(e) => State::Error(e),
             };
             Self::set(&state, s);
-            ctx.request_repaint();
+            wake();
         });
     }
 
-    /// Call every frame (cheap).
-    pub fn tick(&mut self, ctx: &egui::Context) {
+    /// Start a check when one is due (10 s after start, then every 6 hours). Cheap: call it from a
+    /// timer or every frame.
+    pub fn tick(&mut self) {
         let due = match self.last_check {
             None => self.started.elapsed() >= Duration::from_secs(10),
             Some(t) => t.elapsed() >= Duration::from_secs(6 * 3600),
         };
-        if due && Self::enabled() && matches!(self.get(), State::Idle | State::UpToDate | State::Error(_)) {
-            self.check_now(ctx);
+        if due && Self::enabled() && matches!(self.status(), State::Idle | State::UpToDate | State::Error(_))
+        {
+            self.check_now();
         }
     }
 
-    fn download(&mut self, ctx: &egui::Context, info: update::UpdateInfo) {
+    pub fn download(&mut self, info: update::UpdateInfo) {
         Self::set(&self.state, State::Downloading { done: 0, total: 0 });
-        let (state, ctx) = (self.state.clone(), ctx.clone());
+        let (state, wake) = (self.state.clone(), self.wake.clone());
         std::thread::spawn(move || {
             let progress = |done: u64, total: u64| {
                 Self::set(&state, State::Downloading { done, total });
-                ctx.request_repaint();
+                wake();
             };
             let s = match super::download_update(&info, &progress) {
                 Ok(path) => State::Ready(info, path),
                 Err(e) => State::Error(e),
             };
             Self::set(&state, s);
-            ctx.request_repaint();
+            wake();
         });
     }
 
-    /// A compact update control for a footer or toolbar. Returns `true` once an update has been
-    /// started: the caller must then quit for real (not hide to the tray) so the new version can
-    /// take its place.
+    /// Start the downloaded update. `true`: the caller must now quit for real (not hide to the
+    /// tray) so the new version can take its place.
+    pub fn apply(&mut self) -> bool {
+        if let State::Ready(info, path) = self.status() {
+            match super::apply_update(&path, &info.sha256) {
+                Ok(()) => return true,
+                Err(e) => Self::set(&self.state, State::Error(e)),
+            }
+        }
+        false
+    }
+
+    /// A compact update control for a footer or toolbar (the egui window). Returns `true` once an
+    /// update has been started: the caller must then quit for real.
     #[must_use]
     pub fn ui(&mut self, ui: &mut egui::Ui) -> bool {
-        let ctx = ui.ctx().clone();
         let mut applied = false;
-        match self.get() {
+        match self.status() {
             State::Available(info) => {
                 if ui
                     .button(RichText::new(format!("Update to {}", info.version)).strong())
                     .on_hover_text("Download the new version from GitHub (verified with SHA-256)")
                     .clicked()
                 {
-                    self.download(&ctx, info);
+                    self.download(info);
                 }
             }
             State::Downloading { done, total } => {
                 let pct = (done * 100).checked_div(total).unwrap_or(0);
                 ui.label(RichText::new(format!("Downloading update… {pct}%")).size(12.0));
             }
-            State::Ready(info, path) => {
+            State::Ready(..) => {
                 if ui.button(RichText::new("Restart & update").strong()).clicked() {
-                    match super::apply_update(&path, &info.sha256) {
-                        Ok(()) => applied = true,
-                        Err(e) => Self::set(&self.state, State::Error(e)),
-                    }
+                    applied = self.apply();
                 }
             }
             State::Error(e) => {
@@ -245,7 +260,7 @@ impl Updater {
                     .on_hover_text(format!("Update check failed: {e}"))
                     .clicked()
                 {
-                    self.check_now(&ctx);
+                    self.check_now();
                 }
             }
             State::Checking => {
@@ -253,7 +268,7 @@ impl Updater {
             }
             State::Idle | State::UpToDate => {
                 if Self::enabled() && ui.small_button("Check for updates").clicked() {
-                    self.check_now(&ctx);
+                    self.check_now();
                 }
             }
         }

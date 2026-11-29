@@ -1,5 +1,5 @@
-//! Colors, fonts and widget styling: Windows 11's dark theme, like Akulav's other apps (Hyve): a flat #202020 base
-//! ([`paint_backdrop`]), #2b2b2b cards with hairline borders ([`GLASS`]), the Windows accent blue, Segoe UI.
+//! Colors, fonts and widget styling for the egui window (Linux, macOS, `--legacy-ui`): the dark set of the design
+//! tokens Akulav's apps share (auto-node's `app.css`), the same ones the GPUI window uses on Windows.
 
 use eframe::egui::{
     self, Color32, CornerRadius, FontData, FontDefinitions, FontFamily, FontId, Margin, Rect, Stroke,
@@ -7,31 +7,31 @@ use eframe::egui::{
 };
 use std::sync::Arc;
 
-pub const BG: Color32 = Color32::from_rgb(0x20, 0x20, 0x20);
-pub const SURFACE: Color32 = Color32::from_rgb(0x2B, 0x2B, 0x2B);
-pub const SURFACE_HI: Color32 = Color32::from_rgb(0x32, 0x32, 0x32);
-pub const BORDER: Color32 = Color32::from_rgb(0x3A, 0x3A, 0x3A);
-pub const TEXT: Color32 = Color32::from_rgb(0xFF, 0xFF, 0xFF);
-pub const MUTED: Color32 = Color32::from_rgb(0xCF, 0xCF, 0xCF);
-pub const FAINT: Color32 = Color32::from_rgb(0x9D, 0x9D, 0x9D);
+pub const BG: Color32 = Color32::from_rgb(0x0A, 0x0C, 0x11);
+pub const SURFACE: Color32 = Color32::from_rgb(0x13, 0x16, 0x1D);
+pub const SURFACE_HI: Color32 = Color32::from_rgb(0x1B, 0x1F, 0x28);
+pub const BORDER: Color32 = Color32::from_rgb(0x26, 0x2B, 0x36);
+pub const TEXT: Color32 = Color32::from_rgb(0xF2, 0xF4, 0xF8);
+pub const MUTED: Color32 = Color32::from_rgb(0xC3, 0xC8, 0xD3);
+pub const FAINT: Color32 = Color32::from_rgb(0x86, 0x8D, 0x9C);
 /// Cards: Windows 11's card layer, one step above the window, with a hairline border.
 pub const GLASS: Color32 = SURFACE;
 pub const GLASS_BORDER: Color32 = BORDER;
-/// Windows 11's accent blue for fills behind white text (selection, pressed controls).
-pub const ACCENT_FILL: Color32 = Color32::from_rgb(0x00, 0x78, 0xD4);
+/// The accent for fills behind white text (selection, pressed controls).
+pub const ACCENT_FILL: Color32 = Color32::from_rgb(0x2D, 0x6F, 0xE8);
 
-pub const CYAN: Color32 = Color32::from_rgb(0x60, 0xCD, 0xFF);
-pub const INDIGO: Color32 = Color32::from_rgb(0x8E, 0x8C, 0xD8);
-pub const GREEN: Color32 = Color32::from_rgb(0x6C, 0xCB, 0x5F);
-pub const AMBER: Color32 = Color32::from_rgb(0xFC, 0xE1, 0x00);
-pub const RED: Color32 = Color32::from_rgb(0xFF, 0x99, 0xA4);
+pub const CYAN: Color32 = Color32::from_rgb(0x5B, 0x9D, 0xFF);
+pub const INDIGO: Color32 = Color32::from_rgb(0x5E, 0x5C, 0xE6);
+pub const GREEN: Color32 = Color32::from_rgb(0x30, 0xD1, 0x58);
+pub const AMBER: Color32 = Color32::from_rgb(0xFF, 0xB3, 0x40);
+pub const RED: Color32 = Color32::from_rgb(0xFF, 0x69, 0x61);
 
-/// Windows 11: 8 px cards, 4 px controls.
-pub const RADIUS: u8 = 8;
+/// 16 px cards, 10 px controls.
+pub const RADIUS: u8 = 16;
 /// Buttons and fields.
-pub const RADIUS_SM: u8 = 4;
+pub const RADIUS_SM: u8 = 10;
 
-/// The window background in `rect`: Windows 11's flat dark base.
+/// The window background in `rect`.
 pub fn paint_backdrop(painter: &egui::Painter, rect: Rect) {
     painter.rect_filled(rect, CornerRadius::ZERO, BG);
 }

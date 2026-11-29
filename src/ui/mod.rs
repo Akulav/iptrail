@@ -2,7 +2,7 @@
 
 mod theme;
 #[cfg(windows)]
-mod tray;
+pub(crate) mod tray;
 mod widgets;
 
 use crate::config::{Paths, Settings, MAX_INTERVAL_SECS, MIN_INTERVAL_SECS};
@@ -80,7 +80,10 @@ impl App {
         });
 
         #[cfg(windows)]
-        let tray = match tray::Tray::new(&cc.egui_ctx) {
+        let tray = match tray::Tray::new({
+            let ctx = cc.egui_ctx.clone();
+            std::sync::Arc::new(move || ctx.request_repaint())
+        }) {
             Ok(t) => Some(t),
             Err(e) => {
                 eprintln!("iptrail: tray icon unavailable: {e}");
@@ -98,7 +101,10 @@ impl App {
 
         Self {
             install_prompt,
-            updater: Updater::new(),
+            updater: Updater::new({
+                let ctx = cc.egui_ctx.clone();
+                std::sync::Arc::new(move || ctx.request_repaint())
+            }),
             log_path_edit: settings.log_path.as_ref().map(|p| p.display().to_string()).unwrap_or_default(),
             monitor,
             paths,
@@ -156,7 +162,7 @@ fn load_logo(ctx: &egui::Context) -> Option<egui::TextureHandle> {
 
 impl eframe::App for App {
     fn logic(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
-        self.updater.tick(ctx);
+        self.updater.tick();
         #[cfg(windows)]
         if let Some(tray) = &mut self.tray {
             while let Some(msg) = tray.poll() {
@@ -433,6 +439,14 @@ impl App {
                         )
                         .drag_stopped();
                 });
+                setting_row(
+                    ui,
+                    "Check less often while nothing changes",
+                    "Up to every 5 minutes; a new network (VPN, Wi-Fi) is still checked within seconds",
+                    |ui| {
+                        changed |= widgets::switch(ui, &mut st.adaptive);
+                    },
+                );
                 setting_row(ui, "Start monitoring when IPTrail opens", "", |ui| {
                     changed |= widgets::switch(ui, &mut st.auto_start);
                 });
@@ -916,7 +930,7 @@ fn short_duration(d: Duration) -> String {
     }
 }
 
-fn open_path(path: &Path) -> std::io::Result<()> {
+pub(crate) fn open_path(path: &Path) -> std::io::Result<()> {
     std::fs::create_dir_all(path)?;
     #[cfg(windows)]
     let mut cmd = std::process::Command::new("explorer");

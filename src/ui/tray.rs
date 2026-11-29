@@ -1,8 +1,7 @@
 //! System tray icon (Windows).
 //!
 //! Tray callbacks run on the UI thread's message loop. They only forward
-//! messages; the app handles them in `App::logic`, which eframe calls even
-//! while the window is hidden.
+//! messages and call `wake`, so the window (egui or GPUI) reads them even while it is hidden.
 
 use std::sync::mpsc::{self, Receiver};
 use tray_icon::menu::{Menu, MenuEvent, MenuItem, PredefinedMenuItem};
@@ -24,7 +23,7 @@ pub struct Tray {
 }
 
 impl Tray {
-    pub fn new(ctx: &eframe::egui::Context) -> Result<Self, String> {
+    pub fn new(wake: std::sync::Arc<dyn Fn() + Send + Sync>) -> Result<Self, String> {
         let show = MenuItem::new("Show IPTrail", true, None);
         let check = MenuItem::new("Check now", true, None);
         let toggle = MenuItem::new("Pause monitoring", true, None);
@@ -52,7 +51,7 @@ impl Tray {
         let (show_id, check_id, toggle_id, quit_id) =
             (show.id().clone(), check.id().clone(), toggle.id().clone(), quit.id().clone());
         let menu_tx = tx.clone();
-        let menu_ctx = ctx.clone();
+        let menu_wake = wake.clone();
         MenuEvent::set_event_handler(Some(move |event: MenuEvent| {
             let msg = match event.id {
                 id if id == show_id => TrayMsg::Show,
@@ -62,10 +61,10 @@ impl Tray {
                 _ => return,
             };
             let _ = menu_tx.send(msg);
-            menu_ctx.request_repaint();
+            menu_wake();
         }));
 
-        let icon_ctx = ctx.clone();
+        let icon_wake = wake;
         TrayIconEvent::set_event_handler(Some(move |event: TrayIconEvent| {
             let open = matches!(
                 event,
@@ -74,7 +73,7 @@ impl Tray {
             );
             if open {
                 let _ = tx.send(TrayMsg::Show);
-                icon_ctx.request_repaint();
+                icon_wake();
             }
         }));
 

@@ -124,10 +124,20 @@ fn any_known(values: &[Option<bool>]) -> Option<bool> {
 }
 
 pub fn lookup(agent: &ureq::Agent, ip: IpAddr) -> Result<IpIntel, String> {
-    match ip_api(agent, ip) {
-        Ok(intel) => Ok(intel),
+    lookup_with(agent, ip, true).0
+}
+
+/// [`lookup`], optionally skipping ip-api.com (while it asks us to slow down). The second value is
+/// true when ip-api.com answered "too many requests" (HTTP 429; its free tier allows 45 a minute).
+pub fn lookup_with(agent: &ureq::Agent, ip: IpAddr, use_ip_api: bool) -> (Result<IpIntel, String>, bool) {
+    let primary = if use_ip_api { ip_api(agent, ip) } else { Err("skipped (rate limited)".into()) };
+    match primary {
+        Ok(intel) => (Ok(intel), false),
         Err(primary) => {
-            ipwhois(agent, ip).map_err(|fallback| format!("ip-api.com: {primary}; ipwho.is: {fallback}"))
+            let limited = primary.contains("429");
+            let r =
+                ipwhois(agent, ip).map_err(|fallback| format!("ip-api.com: {primary}; ipwho.is: {fallback}"));
+            (r, limited)
         }
     }
 }

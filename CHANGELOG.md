@@ -6,6 +6,33 @@ the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [4.0.0] - 2026-11-29
+
+### Changed
+- **A new window on Windows**, built with GPUI (the UI framework of the Zed editor) instead of egui. It keeps
+  Windows' own title bar, so the minimise, maximise and close buttons are full size, with snap layouts on
+  maximise. It is drawn only when something changes (a check, the tray, twice a minute for "5m ago"), and not at
+  all while hidden in the tray: idle it uses about 2.5% of one core and 75 MB of memory. Linux and macOS keep the
+  egui window; `--legacy-ui` opens it on Windows too, and it opens on its own if the new one can't.
+- **Far fewer requests.** IPTrail now watches the local route to the internet every 3 seconds, which sends
+  nothing: a VPN, Wi-Fi or cable change triggers a check right away. While nothing changes, checks space out
+  (doubling after every four quiet checks, up to every 5 minutes): at the default 15 s that is about 300 requests
+  a day instead of 5,760. Turn it off in Settings → Monitoring ("Check less often while nothing changes").
+- With no network at all, checks wait for one instead of failing every interval; waking from sleep checks at once.
+- The next check shows as a clock time ("next at 14:05:31") and relative times update once a minute.
+- The shared design of Akulav's apps: blue-grey surfaces, a blue accent, 16 px cards and 10 px controls, in both
+  windows; the Windows window follows the system's light or dark mode.
+
+### Added
+- **Lookups are remembered per address** for a week (`cache/intel.json`): switching back to an address you've
+  had (home, a VPN server) costs no request to ip-api.com or ipwho.is. Lookups are spaced out, and after ip-api.com
+  answers "too many requests" IPTrail uses ipwho.is for a minute.
+- Threat feeds are refreshed only when they changed (`If-None-Match` / `If-Modified-Since`).
+- `--headless --verbose` prints every check, why it ran (timer, network changed, woke from sleep) and the next wait.
+- Keyboard shortcuts in the Windows window: F5 / Ctrl+R check now, Ctrl+P pause or resume, Ctrl+, settings,
+  Ctrl+Shift+C copy the IP, Esc close.
+- The window remembers its size and position (`window.json` in the data folder).
+
 ## [3.4.0] - 2026-11-22
 
 ### Changed

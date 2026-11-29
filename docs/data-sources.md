@@ -33,7 +33,9 @@ Location, network and the `proxy`, `hosting` and `mobile` flags.
 - The free endpoint is **HTTP only** — the request (which contains your public IP)
   is not encrypted. If that matters to you, turn off *Look up location, network and
   proxy/VPN status* in Settings; you will still get the Tor and blocklist checks.
-- Limit: 45 requests per minute. IPTrail only asks when the address changes.
+- Limit: 45 requests per minute. IPTrail only asks when the address changes, and not again for
+  an address it looked up in the last 7 days (`cache/intel.json`). After an HTTP 429 it uses
+  ipwho.is for a minute.
 - Free use is for non-commercial purposes; see ip-api.com's terms.
 
 If ip-api.com fails, IPTrail falls back to **ipwho.is** over HTTPS. That gives
@@ -41,7 +43,9 @@ location and network but no proxy/hosting/mobile flags (shown as *Unknown*).
 
 ## Threat feeds
 
-Downloaded only when needed, cached in the cache directory, and refreshed after:
+Downloaded only when needed, cached in the cache directory, and refreshed after the times below. A
+refresh is conditional (`If-None-Match` / `If-Modified-Since`): an unchanged list costs a 304, not a
+download.
 
 | Feed | URL | Refresh | Approx. size |
 |---|---|---|---|

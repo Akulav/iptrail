@@ -45,8 +45,11 @@ Every release also ships `SHA256SUMS.txt` so you can verify your download.
 <td width="50%" valign="top">
 
 ### 🛰️ Always watching
-- Polls your public IP every 5 s – 1 h (default 15 s) with failover across four independent services,
+- Checks your public IP every 5 s – 1 h (default 15 s) with failover across four independent services,
   so one outage never looks like a change.
+- **Light on the network:** a VPN, Wi-Fi or cable change is noticed within seconds from the local route,
+  without sending anything; while nothing changes, checks space out to every 5 minutes. Waking from sleep
+  checks right away, and location lookups are remembered per address.
 - A **desktop notification** the moment your address changes.
 
 </td>
@@ -145,10 +148,12 @@ console app. On Linux and macOS, `iptrail` does both.
 | :-- | :-- |
 | `--once` | Print the current IP with location and signals, then exit |
 | `--headless` | Monitor in the terminal, printing each change |
+| `--verbose` | With `--headless`: also print every check, why it ran and when the next one is |
 | `--interval <secs>` | Override the check interval for this run (5–3600 s) |
 | `--no-intel`, `--no-feeds` | Skip lookups / blocklists for this run |
 | `--paths` | Show where settings, history and logs live |
 | `--demo` | Open the app with sample data (offline) |
+| `--legacy-ui` | Windows: open the egui window that Linux and macOS use |
 | `--here` | Run without offering to install (Linux/macOS) |
 | `--portable` | Keep data next to the program, never install |
 | `--uninstall` | Remove the installed app (Windows: starts the uninstaller) |

@@ -1,6 +1,6 @@
 [package]
 name = "iptrail"
-version = "3.4.0"
+version = "4.0.0"
 edition = "2021"
 rust-version = "1.95"
 description = "Watch your public IP address, log every change, and see who the internet thinks you are. No API keys."
@@ -26,7 +26,12 @@ ureq = { version = "3", features = ["json"] }
 
 [target.'cfg(windows)'.dependencies]
 tray-icon = "0.26"
-windows-sys = { version = "0.61", features = ["Win32_System_Console"] }
+windows-sys = { version = "0.61", features = ["Win32_System_Console", "Win32_Foundation", "Win32_UI_WindowsAndMessaging"] }
+# The window on Windows (Zed's UI framework); Linux and macOS keep the egui window.
+gpui = "0.2.2"
+futures = "0.3"
+raw-window-handle = "0.6"
+unicode-segmentation = "1"
 
 [target.'cfg(windows)'.build-dependencies]
 winresource = "0.1"

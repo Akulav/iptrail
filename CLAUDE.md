@@ -35,8 +35,12 @@ the same on Windows and Linux.
   `IpIntel`, `Risk`), `feeds` (Tor / blocklist.de / FireHOL, cached on disk)
 - `src/history.rs` — `history.jsonl` + human-readable `ip-changes.log`
 - `src/config.rs` — `Settings` (serde, `#[serde(default)]`) and `Paths`
-- `src/ui/` — eframe/egui 0.37 app (`mod.rs`), `theme.rs`, `widgets.rs`,
-  `tray.rs` (Windows only)
+- `src/gui/` — **Windows** window in GPUI 0.2.2 (`app.rs`, `input.rs`, `theme.rs`, `widgets.rs`),
+  native title bar. `cfg(windows)`; falls back to `src/ui/` if it can't open, `--legacy-ui` forces it.
+  A change to what the window shows goes into both UIs.
+- `src/ui/` — eframe/egui 0.37 app (Linux, macOS, `--legacy-ui`): `mod.rs`, `theme.rs`, `widgets.rs`,
+  `tray.rs` (Windows only, shared by both UIs: it calls a wake callback)
+- `src/net/route.rs` (route probe, no traffic), `src/net/intel_cache.rs` (lookups per address)
 - `docs/` — architecture, data sources, development, releasing
 
 ## Conventions & gotchas
@@ -69,7 +73,14 @@ the same on Windows and Linux.
 - Windows: `installer/iptrail.iss` (asks for the folder once, `/UPDATE /DIR=` reuses it; installs
   `IPTrail.exe` + `iptrail-cli.exe`). **Never change its AppId.** Linux/macOS: the binary offers to install
   itself into a folder the user picks (remembered in `<config dir>/iptrail/install-dir`).
-- Linux/macOS-only code can't be compiled here (no cross C compiler for `ring`): review it by hand; CI checks it.
+- Linux-only code can be cross-checked from Windows: `rustup target add x86_64-unknown-linux-gnu`, `pip install
+  ziglang`, `CC_x86_64_unknown_linux_gnu` pointing at a wrapper running `python -m ziglang cc -target x86_64-linux-gnu`
+  (drop the `--target=` flag the cc crate adds), then `cargo clippy --target x86_64-unknown-linux-gnu --all-targets`.
+  macOS can't be checked this way (`mac-notification-sys` needs the Cocoa headers): CI checks it.
+- Network: don't add requests on a timer. Use the route probe and the adaptive interval in `monitor.rs`;
+  cache what can be cached (`intel_cache`, conditional feed refresh).
+- GPUI views redraw only on `cx.notify()`: no per-frame timers; `IPTRAIL_TRACE_RENDER=1` (debug builds)
+  prints every redraw.
 
 ## Versioning & releases
 

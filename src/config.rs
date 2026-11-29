@@ -11,6 +11,9 @@ pub const MAX_INTERVAL_SECS: u64 = 3600;
 pub struct Settings {
     /// Seconds between public IP checks.
     pub interval_secs: u64,
+    /// Check less often (up to every 5 minutes) while nothing changes. A new network route
+    /// (VPN, Wi-Fi) still triggers a check within seconds.
+    pub adaptive: bool,
     /// Start monitoring as soon as the app launches.
     pub auto_start: bool,
     /// Show a desktop notification when the IP changes.
@@ -31,6 +34,7 @@ impl Default for Settings {
     fn default() -> Self {
         Self {
             interval_secs: 15,
+            adaptive: true,
             auto_start: true,
             notifications: true,
             ip_intel: true,

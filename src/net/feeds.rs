@@ -120,10 +120,32 @@ impl Feed {
             }
         }
 
-        match download(agent, self.spec.url) {
-            Ok(text) => {
+        // Ask only for a newer copy than the one on disk: an unchanged list costs a 304, not
+        // the whole list (a few hundred KB together).
+        let etag_path = cache_dir.join(format!("{}.etag", self.spec.file));
+        let have_copy = self.set.is_some() && path.is_file();
+        let etag = have_copy.then(|| std::fs::read_to_string(&etag_path).ok()).flatten();
+        let since = if have_copy { std::fs::metadata(&path).and_then(|m| m.modified()).ok() } else { None };
+        match download(agent, self.spec.url, etag.as_deref(), since) {
+            Ok(Fetched::NotModified) => {
+                // Still current: restart the copy's age so the TTL counts from now.
+                if let Ok(f) = std::fs::File::options().append(true).open(&path) {
+                    let _ = f.set_modified(SystemTime::now());
+                }
+                self.fetched_at = Some(SystemTime::now());
+                Ok(())
+            }
+            Ok(Fetched::New { text, etag }) => {
                 let _ = std::fs::create_dir_all(cache_dir);
                 let _ = std::fs::write(&path, &text);
+                match etag {
+                    Some(tag) => {
+                        let _ = std::fs::write(&etag_path, tag);
+                    }
+                    None => {
+                        let _ = std::fs::remove_file(&etag_path);
+                    }
+                }
                 self.set = Some(IpSet::parse(&text));
                 self.fetched_at = Some(SystemTime::now());
                 Ok(())
@@ -138,16 +160,34 @@ impl Feed {
     }
 }
 
-fn download(agent: &ureq::Agent, url: &str) -> Result<String, String> {
-    agent
-        .get(url)
-        .call()
-        .map_err(|e| e.to_string())?
-        .body_mut()
-        .with_config()
-        .limit(16 * 1024 * 1024)
-        .read_to_string()
-        .map_err(|e| e.to_string())
+enum Fetched {
+    NotModified,
+    New { text: String, etag: Option<String> },
+}
+
+/// Download `url`, or learn it hasn't changed since `etag` / `since`.
+fn download(
+    agent: &ureq::Agent,
+    url: &str,
+    etag: Option<&str>,
+    since: Option<SystemTime>,
+) -> Result<Fetched, String> {
+    let mut req = agent.get(url);
+    if let Some(tag) = etag {
+        req = req.header("If-None-Match", tag.trim());
+    }
+    if let Some(t) = since {
+        let t: chrono::DateTime<chrono::Utc> = t.into();
+        req = req.header("If-Modified-Since", t.format("%a, %d %b %Y %H:%M:%S GMT").to_string());
+    }
+    let mut resp = req.call().map_err(|e| e.to_string())?;
+    if resp.status() == 304 {
+        return Ok(Fetched::NotModified);
+    }
+    let etag = resp.headers().get("etag").and_then(|v| v.to_str().ok()).map(str::to_string);
+    let text =
+        resp.body_mut().with_config().limit(16 * 1024 * 1024).read_to_string().map_err(|e| e.to_string())?;
+    Ok(Fetched::New { text, etag })
 }
 
 #[derive(Debug, Clone, Copy, Default)]
