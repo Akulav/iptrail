@@ -29,7 +29,7 @@ pub fn run(paths: Paths, settings: Settings, startup: crate::install::StartupInf
         viewport: egui::ViewportBuilder::default()
             .with_title(APP_NAME)
             .with_app_id("iptrail")
-            .with_inner_size([1000.0, 720.0])
+            .with_inner_size([1080.0, 760.0])
             .with_min_inner_size([780.0, 560.0])
             .with_icon(icon),
         ..Default::default()
@@ -234,7 +234,7 @@ impl eframe::App for App {
         }
 
         egui::Panel::top("top")
-            .frame(egui::Frame::new().inner_margin(egui::Margin { left: 24, right: 24, top: 16, bottom: 8 }))
+            .frame(egui::Frame::new().inner_margin(egui::Margin { left: 24, right: 24, top: 12, bottom: 4 }))
             .show(ui, |ui| self.top_bar(ui));
 
         egui::Panel::bottom("footer")
@@ -242,7 +242,7 @@ impl eframe::App for App {
             .show(ui, |ui| self.footer(ui));
 
         egui::CentralPanel::default()
-            .frame(egui::Frame::new().inner_margin(egui::Margin { left: 24, right: 24, top: 8, bottom: 8 }))
+            .frame(egui::Frame::new().inner_margin(egui::Margin { left: 24, right: 24, top: 6, bottom: 6 }))
             .show(ui, |ui| {
                 if self.settings_open {
                     widgets::centered(ui, 860.0, |ui| self.settings_page(ui));
@@ -318,24 +318,27 @@ impl App {
             let s = self.monitor.state();
             ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
                 hero(ui, &s, &mut copy);
-                ui.add_space(12.0);
+                ui.add_space(8.0);
                 stats_row(ui, &s);
-                ui.add_space(12.0);
+                ui.add_space(8.0);
 
+                // Fits the window without scrolling: three columns, and the history list takes the
+                // height that's left (card margins + header ≈ 80 px). The page scrolls only when the
+                // window is too small for that.
+                let list_h = (ui.available_height() - 80.0).max(160.0);
                 let wide = ui.available_width() > 860.0;
                 if wide {
-                    ui.columns(2, |cols| {
+                    ui.columns(3, |cols| {
                         signals_card(&mut cols[0], s.intel.as_ref(), s.current.is_some());
-                        cols[0].add_space(12.0);
-                        details_card(&mut cols[0], s.intel.as_ref());
-                        history_card(&mut cols[1], &s, &mut open_folder, &mut ask_clear, &mut copy);
+                        details_card(&mut cols[1], s.intel.as_ref());
+                        history_card(&mut cols[2], &s, list_h, &mut open_folder, &mut ask_clear, &mut copy);
                     });
                 } else {
                     signals_card(ui, s.intel.as_ref(), s.current.is_some());
                     ui.add_space(12.0);
                     details_card(ui, s.intel.as_ref());
                     ui.add_space(12.0);
-                    history_card(ui, &s, &mut open_folder, &mut ask_clear, &mut copy);
+                    history_card(ui, &s, 470.0, &mut open_folder, &mut ask_clear, &mut copy);
                 }
             });
         }
@@ -602,7 +605,7 @@ fn hero(ui: &mut Ui, s: &State, copy: &mut Option<String>) {
                 ui.horizontal(|ui| match s.current {
                     Some(ip) => {
                         ui.label(
-                            RichText::new(ip.to_string()).font(FontId::monospace(40.0)).color(Color32::WHITE),
+                            RichText::new(ip.to_string()).font(FontId::monospace(34.0)).color(Color32::WHITE),
                         );
                         if ghost_button(ui, "Copy").on_hover_text("Copy to clipboard").clicked() {
                             *copy = Some(ip.to_string());
@@ -715,18 +718,16 @@ fn stats_row(ui: &mut Ui, s: &State) {
 fn signals_card(ui: &mut Ui, intel: Option<&IpIntel>, have_ip: bool) {
     card(ui, |ui| {
         section_title(ui, "Anonymity & threat signals");
-        ui.add_space(8.0);
+        ui.add_space(4.0);
         let get = |f: fn(&IpIntel) -> Option<bool>| intel.and_then(f);
         // Rows only as tall as their pills, so this card and the details below it fit a maximized window.
-        ui.spacing_mut().interact_size.y = 24.0;
-        egui::Grid::new("signals").num_columns(2).spacing([12.0, 7.0]).striped(false).show(ui, |ui| {
+        ui.spacing_mut().interact_size.y = 22.0;
+        egui::Grid::new("signals").num_columns(2).spacing([12.0, 3.0]).striped(false).show(ui, |ui| {
             signal_row(ui, "Anonymous", "Tor or proxy/VPN detected", get(IpIntel::anonymous), INDIGO);
             signal_row(ui, "Threat", "Listed as attacker or abuser", get(IpIntel::threat), RED);
         });
-        ui.add_space(4.0);
         ui.separator();
-        ui.add_space(4.0);
-        egui::Grid::new("signal-details").num_columns(2).spacing([12.0, 7.0]).show(ui, |ui| {
+        egui::Grid::new("signal-details").num_columns(2).spacing([12.0, 3.0]).show(ui, |ui| {
             signal_row(ui, "Proxy / VPN", "ip-api.com proxy, VPN or Tor detection", get(|i| i.proxy), INDIGO);
             signal_row(ui, "Tor exit node", "Tor Project bulk exit list", get(|i| i.tor), INDIGO);
             signal_row(ui, "Data center", "Hosting / cloud provider range", get(|i| i.hosting), INDIGO);
@@ -758,7 +759,7 @@ fn signals_card(ui: &mut Ui, intel: Option<&IpIntel>, have_ip: bool) {
 fn details_card(ui: &mut Ui, intel: Option<&IpIntel>) {
     card(ui, |ui| {
         section_title(ui, "Network details");
-        ui.add_space(8.0);
+        ui.add_space(4.0);
         let i = intel.cloned().unwrap_or_default();
         let coords = match (i.latitude, i.longitude) {
             (Some(lat), Some(lon)) => Some(format!("{lat:.4}, {lon:.4}")),
@@ -781,7 +782,7 @@ fn details_card(ui: &mut Ui, intel: Option<&IpIntel>) {
             // Two label/value pairs per row: half the height, so the dashboard fits a maximized window.
             ui.columns(2, |cols| {
                 for (c, half) in rows.chunks(4).enumerate() {
-                    egui::Grid::new(("details", c)).num_columns(2).spacing([16.0, 6.0]).show(
+                    egui::Grid::new(("details", c)).num_columns(2).spacing([16.0, 5.0]).show(
                         &mut cols[c],
                         |ui| {
                             for (k, v) in half {
@@ -792,7 +793,7 @@ fn details_card(ui: &mut Ui, intel: Option<&IpIntel>) {
                 }
             });
         } else {
-            egui::Grid::new("details").num_columns(2).spacing([16.0, 6.0]).show(ui, |ui| {
+            egui::Grid::new("details").num_columns(2).spacing([16.0, 5.0]).show(ui, |ui| {
                 for (k, v) in &rows {
                     kv_row(ui, k, *v);
                 }
@@ -804,6 +805,7 @@ fn details_card(ui: &mut Ui, intel: Option<&IpIntel>) {
 fn history_card(
     ui: &mut Ui,
     s: &State,
+    list_h: f32,
     open_folder: &mut bool,
     ask_clear: &mut bool,
     copy: &mut Option<String>,
@@ -815,7 +817,7 @@ fn history_card(
                 if ghost_button(ui, "Clear").on_hover_text("Clear history").clicked() {
                     *ask_clear = true;
                 }
-                if ghost_button(ui, "Open folder").on_hover_text("Open log folder").clicked() {
+                if ghost_button(ui, "Folder").on_hover_text("Open the log folder").clicked() {
                     *open_folder = true;
                 }
             });
@@ -833,7 +835,7 @@ fn history_card(
             return;
         }
 
-        ScrollArea::vertical().id_salt("history").max_height(470.0).auto_shrink([false, true]).show(
+        ScrollArea::vertical().id_salt("history").max_height(list_h).auto_shrink([false, true]).show(
             ui,
             |ui| {
                 for (idx, entry) in entries.iter().rev().enumerate() {

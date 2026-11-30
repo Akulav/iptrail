@@ -6,6 +6,13 @@ the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+- **The dashboard fits the window without scrolling.** Signals, network details and change history sit side by
+  side under the IP and stats, and only the history list scrolls, inside its card. Each signal is one line (the
+  full hint is in its tooltip), spacing is tighter and the IP is a little smaller. The egui window (Linux, macOS,
+  `--legacy-ui`) opens at 1080 × 760 like the Windows one. Below about 1000 px wide the history moves under the
+  network details; a window too small for everything scrolls as before.
+
 ## [4.0.0] - 2026-11-29
 
 ### Changed

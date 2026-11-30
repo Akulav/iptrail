@@ -291,8 +291,8 @@ impl IpTrail {
             .flex()
             .items_center()
             .gap(px(12.))
-            .px(px(24.))
-            .pt(px(16.))
+            .px(px(20.))
+            .pt(px(12.))
             .pb(px(10.))
             .child(img(self.logo.clone()).size(px(34.)).flex_none())
             .child(
@@ -353,45 +353,37 @@ impl IpTrail {
         let entries: Arc<Vec<Entry>> = Arc::new(s.history.entries().iter().rev().cloned().collect());
         drop(s);
         let history = self.history_card(entries, cx);
-        let wide = window.viewport_size().width > px(980.);
+        // Everything fits in the window: three columns share the height left under the hero and
+        // stats, and only the history list scrolls (inside its card). Below the minimum the page
+        // scrolls instead of squeezing the cards.
+        let wide = window.viewport_size().width > px(1000.);
+        let column = || div().flex().flex_col().gap(px(12.)).flex_1().min_w(px(0.)).min_h(px(0.));
         div()
             .id("dashboard")
             .size_full()
             .overflow_y_scroll()
-            .px(px(24.))
-            .pb(px(16.))
+            .px(px(20.))
+            .pb(px(14.))
             .flex()
             .flex_col()
-            .gap(px(14.))
+            .gap(px(12.))
             .child(hero)
             .child(stats)
-            .child(if wide {
+            .child(
                 div()
                     .flex()
-                    .gap(px(14.))
-                    .items_start()
-                    .child(
-                        div()
-                            .flex()
-                            .flex_col()
-                            .gap(px(14.))
-                            .flex_1()
-                            .min_w(px(0.))
-                            .child(signals)
-                            .child(details),
-                    )
-                    .child(div().flex_1().min_w(px(0.)).child(history))
-                    .into_any_element()
-            } else {
-                div()
-                    .flex()
-                    .flex_col()
-                    .gap(px(14.))
-                    .child(signals)
-                    .child(details)
-                    .child(history)
-                    .into_any_element()
-            })
+                    .gap(px(12.))
+                    .flex_1()
+                    .min_h(px(330.))
+                    .child(column().child(signals.flex_1()))
+                    .map(|d| {
+                        if wide {
+                            d.child(column().child(details.flex_1())).child(column().child(history))
+                        } else {
+                            d.child(column().child(details).child(history))
+                        }
+                    }),
+            )
     }
 
     fn history_card(&mut self, entries: Arc<Vec<Entry>>, cx: &mut Context<Self>) -> impl IntoElement {
@@ -439,10 +431,11 @@ impl IpTrail {
                         .collect::<Vec<_>>()
                 }),
             )
-            .h(px((n.min(9) as f32) * 56.))
+            .flex_1()
+            .min_h(px(0.))
             .into_any_element()
         };
-        card(&t).child(header).child(body)
+        card(&t).flex_1().min_h(px(0.)).child(header).child(body)
     }
 
     fn settings_page(&mut self, cx: &mut Context<Self>) -> impl IntoElement {
@@ -742,8 +735,8 @@ impl IpTrail {
             .flex()
             .items_center()
             .gap(px(14.))
-            .px(px(24.))
-            .py(px(10.))
+            .px(px(20.))
+            .py(px(8.))
             .border_t_1()
             .border_color(t.border)
             .text_size(px(12.))
@@ -843,7 +836,7 @@ fn hero(t: &Theme, s: &State, cx: &mut Context<IpTrail>) -> impl IntoElement {
             .child(
                 div()
                     .font_family(super::fonts().mono)
-                    .text_size(px(40.))
+                    .text_size(px(34.))
                     .font_weight(FontWeight::SEMIBOLD)
                     .text_color(t.text)
                     .child(ip.to_string()),
@@ -905,7 +898,7 @@ fn hero(t: &Theme, s: &State, cx: &mut Context<IpTrail>) -> impl IntoElement {
                     .flex_col()
                     .flex_1()
                     .min_w(px(0.))
-                    .gap(px(6.))
+                    .gap(px(4.))
                     .child(kicker(t, "Current public IP"))
                     .child(ip_line)
                     .children(meta)
@@ -1031,26 +1024,22 @@ fn signal_row(
         Some(false) => ("No", t.good),
         None => ("Unknown", t.text_3),
     };
+    // One line per signal so the card fits beside the others; the hint is shortened, the tooltip has it all.
     div()
+        .id(label)
         .flex()
         .items_center()
-        .gap(px(12.))
-        .py(px(3.))
-        .child(
-            div()
-                .flex()
-                .flex_col()
-                .flex_1()
-                .min_w(px(0.))
-                .child(div().text_size(px(13.5)).text_color(t.text).child(label))
-                .child(div().text_size(px(11.5)).text_color(t.text_3).truncate().child(hint)),
-        )
+        .gap(px(10.))
+        .tooltip(tooltip(hint))
+        .child(div().flex_none().text_size(px(13.5)).text_color(t.text).child(label))
+        .child(div().flex_1().min_w(px(0.)).text_size(px(11.5)).text_color(t.text_3).truncate().child(hint))
         .child(chip(t, "", text, c))
 }
 
-fn signals_card(t: &Theme, intel: Option<&IpIntel>, have_ip: bool) -> impl IntoElement {
+fn signals_card(t: &Theme, intel: Option<&IpIntel>, have_ip: bool) -> gpui::Div {
     let get = |f: fn(&IpIntel) -> Option<bool>| intel.and_then(f);
     card(t)
+        .gap(px(7.))
         .child(card_title(t, ph::SHIELD_CHECK, "Anonymity & threat signals"))
         .child(signal_row(t, "Anonymous", "Tor or proxy/VPN detected", get(IpIntel::anonymous), t.brand_b))
         .child(signal_row(t, "Threat", "Listed as attacker or abuser", get(IpIntel::threat), t.bad))
@@ -1089,7 +1078,7 @@ fn signals_card(t: &Theme, intel: Option<&IpIntel>, have_ip: bool) -> impl IntoE
         })
 }
 
-fn details_card(t: &Theme, intel: Option<&IpIntel>) -> impl IntoElement {
+fn details_card(t: &Theme, intel: Option<&IpIntel>) -> gpui::Div {
     let i = intel.cloned().unwrap_or_default();
     let coords = match (i.latitude, i.longitude) {
         (Some(lat), Some(lon)) => Some(format!("{lat:.4}, {lon:.4}")),

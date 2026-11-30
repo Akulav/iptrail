@@ -11,7 +11,7 @@ pub fn card<R>(ui: &mut Ui, add: impl FnOnce(&mut Ui) -> R) -> R {
         .fill(GLASS)
         .stroke(Stroke::new(1.0, GLASS_BORDER))
         .corner_radius(CornerRadius::same(theme::RADIUS))
-        .inner_margin(Margin::same(18))
+        .inner_margin(Margin::same(14))
         .show(ui, |ui| {
             ui.set_width(ui.available_width());
             add(ui)
