@@ -8,9 +8,10 @@
 
 No spyware. No telemetry. No API keys. One file per system that installs and updates itself.
 
-[![Latest release](https://img.shields.io/github/v/release/Akulav/ip-change-logger?style=for-the-badge&label=release&color=e5383b)](https://github.com/Akulav/ip-change-logger/releases/latest)
-[![Downloads](https://img.shields.io/github/downloads/Akulav/ip-change-logger/total?style=for-the-badge&color=f4b740)](https://github.com/Akulav/ip-change-logger/releases)
-[![Build](https://img.shields.io/github/actions/workflow/status/Akulav/ip-change-logger/build.yml?branch=main&style=for-the-badge&label=build)](https://github.com/Akulav/ip-change-logger/actions/workflows/build.yml)
+[![Version](https://img.shields.io/github/v/release/Akulav/iptrail?style=for-the-badge&label=version&color=8b5cf6)](CHANGELOG.md)
+[![Downloads](https://img.shields.io/github/downloads/Akulav/iptrail/total?style=for-the-badge&color=f4b740)](https://github.com/Akulav/iptrail/releases)
+[![Commits](https://img.shields.io/github/last-commit/Akulav/iptrail/main?style=for-the-badge&label=updated)](https://github.com/Akulav/iptrail/commits/main)
+[![Build](https://img.shields.io/github/actions/workflow/status/Akulav/iptrail/ci.yml?branch=main&style=for-the-badge&label=build)](https://github.com/Akulav/iptrail/actions/workflows/ci.yml)
 
 ![Windows](https://img.shields.io/badge/Windows-10%20%7C%2011-0078D6?style=flat-square&logo=windows&logoColor=white)
 ![Linux](https://img.shields.io/badge/Linux-x64-FCC624?style=flat-square&logo=linux&logoColor=black)
@@ -18,7 +19,9 @@ No spyware. No telemetry. No API keys. One file per system that installs and upd
 ![Rust](https://img.shields.io/badge/made%20with-Rust-B7410E?style=flat-square&logo=rust&logoColor=white)
 ![License](https://img.shields.io/badge/license-source--available-5c6270?style=flat-square)
 
-### [⬇ Download the latest release](https://github.com/Akulav/ip-change-logger/releases/latest)
+### [⬇ Download the latest release](https://github.com/Akulav/iptrail/releases/latest)
+
+<sub>Every version is a <a href="https://github.com/Akulav/iptrail/releases">GitHub Release</a> with one file per system, its source archives (.zip, .tar.gz) and <code>SHA256SUMS.txt</code> with the SHA-256 checksum of each.</sub>
 
 <img src="docs/screenshot.png" width="860" alt="IPTrail dashboard showing the current IP, a 'Masked' risk badge, stats, anonymity signals and change history">
 
@@ -32,9 +35,9 @@ One file per system. The same file installs the app the first time and updates i
 
 | Platform | File | Notes |
 | :-- | :-- | :-- |
-| 🪟 **Windows 10 / 11** (x64) | [`IPTrail-setup.exe`](https://github.com/Akulav/ip-change-logger/releases/latest/download/IPTrail-setup.exe) | Asks where to install. No admin rights needed. Includes `iptrail-cli.exe` for terminals. |
-| 🐧 **Linux** (x64) | [`IPTrail-linux-x64`](https://github.com/Akulav/ip-change-logger/releases/latest/download/IPTrail-linux-x64) | glibc 2.35+ (Ubuntu 22.04 or newer), X11 or Wayland |
-| 🍎 **macOS** (Apple Silicon) | [`IPTrail-macos-arm64`](https://github.com/Akulav/ip-change-logger/releases/latest/download/IPTrail-macos-arm64) | macOS 12+ |
+| 🪟 **Windows 10 / 11** (x64) | [`IPTrail-setup.exe`](https://github.com/Akulav/iptrail/releases/latest/download/IPTrail-setup.exe) | Asks where to install. No admin rights needed. Includes `iptrail-cli.exe` for terminals. |
+| 🐧 **Linux** (x64) | [`IPTrail-linux-x64`](https://github.com/Akulav/iptrail/releases/latest/download/IPTrail-linux-x64) | glibc 2.35+ (Ubuntu 22.04 or newer), X11 or Wayland |
+| 🍎 **macOS** (Apple Silicon) | [`IPTrail-macos-arm64`](https://github.com/Akulav/iptrail/releases/latest/download/IPTrail-macos-arm64) | macOS 12+ |
 
 Every release also ships `SHA256SUMS.txt` so you can verify your download.
 
@@ -181,13 +184,13 @@ Lookups run only when your address changes, and either source can be switched of
 
 ### Publishing a release
 
-Releases are fully automated by [`.github/workflows/build.yml`](.github/workflows/build.yml):
+Releases follow the convention shared by every Akulav app ([docs/RELEASING.md](docs/RELEASING.md)):
 
-1. Bump `version` in `Cargo.toml` and add its section to [`CHANGELOG.md`](CHANGELOG.md).
-2. Push to `main`.
-3. If no release with that version exists, CI checks formatting and Clippy, tests and builds all three systems, tags
-   the commit `vX.Y.Z` and publishes a GitHub release with exactly three programs, `IPTrail-setup.exe`,
-   `IPTrail-linux-x64` and `IPTrail-macos-arm64`, plus `SHA256SUMS.txt`. The notes come from the changelog.
+1. Bump `version` in `Cargo.toml` and date its section in [`CHANGELOG.md`](CHANGELOG.md).
+2. Commit as `vX.Y.Z: …`, tag `vX.Y.Z` and push the commit and the tag.
+3. The tag runs [`release.yml`](.github/workflows/release.yml): the checks and builds in
+   [`ci.yml`](.github/workflows/ci.yml) run again, then a GitHub release is published with exactly `IPTrail-setup.exe`, `IPTrail-linux-x64` and `IPTrail-macos-arm64`,
+   plus `SHA256SUMS.txt` (which also covers the source archives). The notes come from the changelog.
 4. Installed copies find the release on GitHub by themselves (10 seconds after start and every 6 hours, or with
    *Check for updates* in the footer).
 
@@ -231,8 +234,9 @@ desktop is left untouched; new changes go to `ip-changes.log` (or any path you c
 - [docs/architecture.md](docs/architecture.md): how it works inside and where each piece of the code lives
 - [docs/data-sources.md](docs/data-sources.md): every data source, what it tells and its terms
 - [docs/development.md](docs/development.md): building, testing and the Linux packages
-- [docs/releasing.md](docs/releasing.md): publishing a release
+- [docs/RELEASING.md](docs/RELEASING.md): publishing a release
 - [CHANGELOG.md](CHANGELOG.md): what changed in each version
+- [docs/API.md](docs/API.md): the API reference: the command line, environment variables, files, every network request and the update check
 
 ## 🙏 Credits
 

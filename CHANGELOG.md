@@ -6,6 +6,18 @@ the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [4.1.1] - 2026-12-21
+
+### Added
+
+- [docs/API.md](docs/API.md): the full API reference (command line, environment variables, files, network requests, update check).
+- [docs/RELEASING.md](docs/RELEASING.md): versions, the changelog and how a tag becomes a release with checksums.
+
+### Changed
+
+- Releases follow the convention shared by every Akulav app ([docs/RELEASING.md](docs/RELEASING.md)): pushing a `vX.Y.Z` tag publishes the release (a push to `main` only runs the checks), and `SHA256SUMS.txt` now also lists the SHA-256 of the source archives. The workflows are `ci.yml` (checks and builds) and `release.yml`. The release file names are unchanged, so installed copies keep updating.
+- Links point at the repository's current name, `Akulav/iptrail`.
+
 ## [4.1.0] - 2026-11-30
 
 ### Changed
@@ -149,5 +161,6 @@ IPTrail 3 is a ground-up rewrite of the original C#/WinForms **IPLogger** in Rus
 Last release of the original Windows-only IPLogger (C#, WinForms) using ipdata.co.
 Earlier 1.x/2.x versions are recorded in the git history.
 
-[Unreleased]: https://github.com/Akulav/ip-change-logger/compare/v3.0.0...HEAD
-[3.0.0]: https://github.com/Akulav/ip-change-logger/releases/tag/v3.0.0
+[Unreleased]: https://github.com/Akulav/iptrail/compare/v4.1.1...HEAD
+[4.1.1]: https://github.com/Akulav/iptrail/releases/tag/v4.1.1
+[3.0.0]: https://github.com/Akulav/iptrail/releases/tag/v3.0.0

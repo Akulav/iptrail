@@ -35,7 +35,7 @@ examples/gen_icon.rs  renders the PNG/ICO icons from code
 installer/         iptrail.iss (Windows setup: install + update)
 src/               application code — see architecture.md
 build.rs           embeds icon + version info into the Windows .exe
-.github/workflows/ build.yml (checks, 3 release files, release)
+.github/workflows/ ci.yml (checks, the 3 release files), release.yml (on a vX.Y.Z tag)
 ```
 
 ## Icons

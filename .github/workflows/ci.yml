@@ -1,0 +1,135 @@
+# CI: checks and builds on every push to main and every pull request; release.yml runs it again and publishes what
+# the builds leave as artifacts. "Version" is the same in every Akulav repository (docs/RELEASING.md); the other jobs
+# are this project's own.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  version:
+    name: Version
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+      - name: The version file and CHANGELOG.md agree
+        run: bash .github/scripts/version.sh
+
+  lint:
+    name: Format & Clippy
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Linux build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            libxkbcommon-dev libwayland-dev libxcb-render0-dev libxcb-shape0-dev \
+            libxcb-xfixes0-dev libfontconfig1-dev pkg-config
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo fmt --all --check
+      - run: cargo clippy --locked --all-targets -- -D warnings
+
+  windows:
+    name: Windows x64
+    needs: version
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Test
+        run: cargo test --locked --release
+      - name: Build
+        run: cargo build --locked --release
+      - name: Version for the setup
+        id: v
+        shell: bash
+        run: echo "version=$(bash .github/scripts/version.sh)" >> "$GITHUB_OUTPUT"
+      - name: Setup (install + update in one file)
+        shell: pwsh
+        run: |
+          $iscc = (Get-Command iscc -ErrorAction SilentlyContinue).Source
+          if (-not $iscc) { $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" }
+          if (-not (Test-Path $iscc)) {
+            choco install innosetup -y --no-progress
+            $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          }
+          & $iscc "/DAppVersion=${{ steps.v.outputs.version }}" "/DSourceDir=$PWD\target\release" installer\iptrail.iss
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Copy-Item dist\IPTrail-setup.exe .
+      - uses: actions/upload-artifact@v4
+        with:
+          name: IPTrail-setup.exe
+          path: IPTrail-setup.exe
+          if-no-files-found: error
+
+  linux:
+    name: Linux x64
+    needs: version
+    # Oldest supported runner = widest glibc compatibility for the binary.
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Linux build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            libxkbcommon-dev libwayland-dev libxcb-render0-dev libxcb-shape0-dev \
+            libxcb-xfixes0-dev libfontconfig1-dev pkg-config
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Test
+        run: cargo test --locked --release
+      - name: Build
+        run: |
+          cargo build --locked --release --bin iptrail
+          cp target/release/iptrail IPTrail-linux-x64
+          chmod +x IPTrail-linux-x64
+      - uses: actions/upload-artifact@v4
+        with:
+          name: IPTrail-linux-x64
+          path: IPTrail-linux-x64
+          if-no-files-found: error
+
+  macos:
+    name: macOS Apple Silicon
+    needs: version
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-darwin
+      - uses: Swatinem/rust-cache@v2
+      - name: Test
+        run: cargo test --locked --release
+      - name: Build
+        run: |
+          cargo build --locked --release --bin iptrail --target aarch64-apple-darwin
+          cp target/aarch64-apple-darwin/release/iptrail IPTrail-macos-arm64
+          chmod +x IPTrail-macos-arm64
+          codesign --force -s - IPTrail-macos-arm64
+      - uses: actions/upload-artifact@v4
+        with:
+          name: IPTrail-macos-arm64
+          path: IPTrail-macos-arm64
+          if-no-files-found: error

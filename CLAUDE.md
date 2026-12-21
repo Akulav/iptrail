@@ -41,7 +41,7 @@ the same on Windows and Linux.
 - `src/ui/` — eframe/egui 0.37 app (Linux, macOS, `--legacy-ui`): `mod.rs`, `theme.rs`, `widgets.rs`,
   `tray.rs` (Windows only, shared by both UIs: it calls a wake callback)
 - `src/net/route.rs` (route probe, no traffic), `src/net/intel_cache.rs` (lookups per address)
-- `docs/` — architecture, data sources, development, releasing
+- `docs/` — architecture, API reference, data sources, development, releasing
 
 ## Conventions & gotchas
 
@@ -86,11 +86,11 @@ the same on Windows and Linux.
 
 - Version lives only in `Cargo.toml`; follow SemVer and update `CHANGELOG.md`
   (Keep a Changelog format) in the same commit.
-- One workflow, `.github/workflows/build.yml`: lint + test + build on every push/PR; pushing to `main`
-  with a version that has no `vX.Y.Z` release publishes exactly three files — `IPTrail-setup.exe`,
-  `IPTrail-linux-x64`, `IPTrail-macos-arm64` — plus `SHA256SUMS.txt` (names are API: installed copies
-  look for them), with the matching CHANGELOG section as notes. Don't create tags by hand unless they
-  match `Cargo.toml`.
+- The convention shared by every Akulav app (docs/RELEASING.md): release commit `vX.Y.Z: <summary>`, tagged
+  `vX.Y.Z`. `.github/workflows/ci.yml` lints, tests and builds on every push/PR; pushing the tag runs `release.yml`,
+  which publishes exactly three files — `IPTrail-setup.exe`, `IPTrail-linux-x64`, `IPTrail-macos-arm64` — plus
+  `SHA256SUMS.txt` (also covering the source archives; names are API: installed copies look for them), with the
+  matching CHANGELOG section as notes. `bash .github/scripts/version.sh` checks version file and changelog agree.
 - `Cargo.lock` is committed; CI uses `--locked`.
 
 ## License
