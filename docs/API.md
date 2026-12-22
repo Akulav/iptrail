@@ -20,7 +20,7 @@ more depth in [data-sources.md](data-sources.md).
 
 `IPTrail.exe` on Windows is a GUI program, so a shell doesn't wait for it and its output can land after the prompt.
 The console twin **`iptrail-cli.exe`** (`src/bin/iptrail-cli.rs`) is the same program attached to the console: use it
-for `--once`, `--headless` and scripts. On Linux and macOS the one program does both.
+for `--once`, `--headless` and scripts. On Linux the one program does both.
 
 | Option | What it does |
 |---|---|
@@ -33,8 +33,8 @@ for `--once`, `--headless` and scripts. On Linux and macOS the one program does 
 | `--no-feeds` | Skips the Tor and abuse blocklist checks for this run |
 | `--paths` | Prints where settings, history, the log and the cache are (`settings`, `history`, `log`, `cache` lines) and exits |
 | `--demo` | Opens the app with sample data, offline (screenshots) |
-| `--legacy-ui` | Windows: opens the egui window (the one Linux and macOS use) instead of GPUI |
-| `--here` | Linux/macOS: runs without offering to install |
+| `--legacy-ui` | Windows: opens the egui window (the one Linux use) instead of GPUI |
+| `--here` | Linux: runs without offering to install |
 | `--portable` | Keeps data next to the program and never offers to install |
 | `--uninstall` | Removes the installed app (Windows: starts the uninstaller) |
 | `--updated-from <version>` | Set by the updater after replacing the program: the app says what changed |
@@ -86,8 +86,8 @@ IPTrail is built to send as little as possible:
 
 `GET https://api.github.com/repos/Akulav/iptrail/releases/latest`; drafts and pre-releases are ignored, the tag's `v`
 dropped and the version compared numerically. An update is offered only when the release has this system's file and a
-line for it in `SHA256SUMS.txt`; the download must match that SHA-256 before the setup runs in update mode (Windows) or
-the program is swapped in place (Linux, macOS) and restarted with `--updated-from`.
+line for it in the release's checksums; the download must match that SHA-256 before the setup runs in update mode (Windows) or
+the program is swapped in place (Linux) and restarted with `--updated-from`.
 
 ### Release files
 
@@ -95,9 +95,8 @@ Their names are API: installed copies look for them by name. They never change.
 
 | File | System |
 |---|---|
-| `IPTrail-setup.exe` | Windows x64: Inno Setup, installs and updates the same folder (also installs `iptrail-cli.exe`) |
-| `IPTrail-linux-x64` | Linux x64: the program, installs itself into a folder you pick |
-| `IPTrail-macos-arm64` | macOS Apple Silicon: the program, installs itself as an `.app` |
-| `SHA256SUMS.txt` | SHA-256 of the three and of the source archives (`iptrail-X.Y.Z.zip`, `.tar.gz`) |
+| `iptrail-X.Y.Z-windows-x64-setup.exe` | Windows x64: Inno Setup, installs and updates the same folder (also installs `iptrail-cli.exe`) |
+| `iptrail-X.Y.Z-linux-x64` | Linux x64: the program, installs itself into a folder you pick |
+| `iptrail-X.Y.Z-SHA256SUMS.txt` | SHA-256 of the two and of the source archives (`iptrail-X.Y.Z.zip`, `.tar.gz`) |
 
 How releases are made: [RELEASING.md](RELEASING.md).

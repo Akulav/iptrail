@@ -156,7 +156,7 @@ impl Updater {
 
     pub fn enabled() -> bool {
         !cfg!(debug_assertions)
-            && update::this_os_asset().is_some()
+            && update::this_os_suffix().is_some()
             && super::program_root().is_some_and(|r| super::is_install_root(&r))
     }
 

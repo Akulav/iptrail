@@ -38,7 +38,7 @@ the same on Windows and Linux.
 - `src/gui/` — **Windows** window in GPUI 0.2.2 (`app.rs`, `input.rs`, `theme.rs`, `widgets.rs`),
   native title bar. `cfg(windows)`; falls back to `src/ui/` if it can't open, `--legacy-ui` forces it.
   A change to what the window shows goes into both UIs.
-- `src/ui/` — eframe/egui 0.37 app (Linux, macOS, `--legacy-ui`): `mod.rs`, `theme.rs`, `widgets.rs`,
+- `src/ui/` — eframe/egui 0.37 app (Linux, `--legacy-ui`): `mod.rs`, `theme.rs`, `widgets.rs`,
   `tray.rs` (Windows only, shared by both UIs: it calls a wake callback)
 - `src/net/route.rs` (route probe, no traffic), `src/net/intel_cache.rs` (lookups per address)
 - `docs/` — architecture, API reference, data sources, development, releasing
@@ -66,17 +66,16 @@ the same on Windows and Linux.
 ## Install, update and data location (same model as Akulav/akulav-mc-launcher)
 
 - `src/install/` — `mod.rs` (install folder, marker `.iptrail-install`, data root,
-  Windows/Inno + Linux/macOS self-install, download/verify/apply), `update.rs` (GitHub releases +
-  `SHA256SUMS.txt`), `gui.rs` (install prompt, footer update button).
+  Windows/Inno + Linux self-install, download/verify/apply), `update.rs` (GitHub releases +
+  checksums), `gui.rs` (install prompt, footer update button).
 - **Everything the app writes lives in the install folder** (`Paths::discover` → `install::data_root`):
   settings, history, log, cache, downloaded update. Never the OS config/data/cache folders or the temp folder.
 - Windows: `installer/iptrail.iss` (asks for the folder once, `/UPDATE /DIR=` reuses it; installs
-  `IPTrail.exe` + `iptrail-cli.exe`). **Never change its AppId.** Linux/macOS: the binary offers to install
+  `IPTrail.exe` + `iptrail-cli.exe`). **Never change its AppId.** Linux: the binary offers to install
   itself into a folder the user picks (remembered in `<config dir>/iptrail/install-dir`).
 - Linux-only code can be cross-checked from Windows: `rustup target add x86_64-unknown-linux-gnu`, `pip install
   ziglang`, `CC_x86_64_unknown_linux_gnu` pointing at a wrapper running `python -m ziglang cc -target x86_64-linux-gnu`
   (drop the `--target=` flag the cc crate adds), then `cargo clippy --target x86_64-unknown-linux-gnu --all-targets`.
-  macOS can't be checked this way (`mac-notification-sys` needs the Cocoa headers): CI checks it.
 - Network: don't add requests on a timer. Use the route probe and the adaptive interval in `monitor.rs`;
   cache what can be cached (`intel_cache`, conditional feed refresh).
 - GPUI views redraw only on `cx.notify()`: no per-frame timers; `IPTRAIL_TRACE_RENDER=1` (debug builds)
@@ -88,8 +87,8 @@ the same on Windows and Linux.
   (Keep a Changelog format) in the same commit.
 - The convention shared by every Akulav app (docs/RELEASING.md): release commit `vX.Y.Z: <summary>`, tagged
   `vX.Y.Z`. `.github/workflows/ci.yml` lints, tests and builds on every push/PR; pushing the tag runs `release.yml`,
-  which publishes exactly three files — `IPTrail-setup.exe`, `IPTrail-linux-x64`, `IPTrail-macos-arm64` — plus
-  `SHA256SUMS.txt` (also covering the source archives; names are API: installed copies look for them), with the
+  which publishes `iptrail-X.Y.Z-windows-x64-setup.exe`, `iptrail-X.Y.Z-linux-x64` and
+  `iptrail-X.Y.Z-SHA256SUMS.txt` (also covering the source archives; names are API: installed copies look for them), with the
   matching CHANGELOG section as notes. `bash .github/scripts/version.sh` checks version file and changelog agree.
 - `Cargo.lock` is committed; CI uses `--locked`.
 

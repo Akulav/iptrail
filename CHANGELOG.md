@@ -6,6 +6,16 @@ the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [4.2.0] - 2026-12-22
+
+### Changed
+
+- Release files are named the same way in every Akulav project: `iptrail-X.Y.Z-windows-x64-setup.exe`, `iptrail-X.Y.Z-linux-x64` and `iptrail-X.Y.Z-SHA256SUMS.txt`. The app looks for these names from now on. This release also carries the old names, so installed copies update to it as usual.
+
+### Removed
+
+- macOS builds: releases are for Windows and Linux only. Installed macOS copies keep working but get no more updates.
+
 ## [4.1.1] - 2026-12-21
 
 ### Added

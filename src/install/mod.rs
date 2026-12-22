@@ -337,7 +337,7 @@ pub fn verify_update(file: &Path, sha256: &str) -> Result<(), String> {
 fn staging_path() -> Result<PathBuf, String> {
     let dir = data_root().join("update");
     std::fs::create_dir_all(&dir).map_err(|e| format!("could not create {}: {e}", dir.display()))?;
-    Ok(dir.join(update::this_os_asset().unwrap_or("update")))
+    Ok(dir.join(if cfg!(windows) { update::SETUP_NAME } else { "iptrail-update" }))
 }
 
 /// No release file is anywhere near this; refuse anything bigger.
@@ -411,7 +411,7 @@ mod platform {
     }
 
     pub fn install_and_launch(_root: &Path, _args: &[&str]) -> Result<(), String> {
-        Err(format!("On Windows, install with {}.", super::update::ASSET_WINDOWS))
+        Err(format!("On Windows, install with {}.", super::update::SETUP_NAME))
     }
 
     /// Run the setup silently in update mode into this copy's folder; it closes the app and

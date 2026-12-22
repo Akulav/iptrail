@@ -109,27 +109,3 @@ jobs:
           name: IPTrail-linux-x64
           path: IPTrail-linux-x64
           if-no-files-found: error
-
-  macos:
-    name: macOS Apple Silicon
-    needs: version
-    runs-on: macos-15
-    steps:
-      - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
-        with:
-          targets: aarch64-apple-darwin
-      - uses: Swatinem/rust-cache@v2
-      - name: Test
-        run: cargo test --locked --release
-      - name: Build
-        run: |
-          cargo build --locked --release --bin iptrail --target aarch64-apple-darwin
-          cp target/aarch64-apple-darwin/release/iptrail IPTrail-macos-arm64
-          chmod +x IPTrail-macos-arm64
-          codesign --force -s - IPTrail-macos-arm64
-      - uses: actions/upload-artifact@v4
-        with:
-          name: IPTrail-macos-arm64
-          path: IPTrail-macos-arm64
-          if-no-files-found: error

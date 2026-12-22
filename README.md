@@ -15,13 +15,14 @@ No spyware. No telemetry. No API keys. One file per system that installs and upd
 
 ![Windows](https://img.shields.io/badge/Windows-10%20%7C%2011-0078D6?style=flat-square&logo=windows&logoColor=white)
 ![Linux](https://img.shields.io/badge/Linux-x64-FCC624?style=flat-square&logo=linux&logoColor=black)
-![macOS](https://img.shields.io/badge/macOS-Apple%20Silicon-000000?style=flat-square&logo=apple&logoColor=white)
 ![Rust](https://img.shields.io/badge/made%20with-Rust-B7410E?style=flat-square&logo=rust&logoColor=white)
 ![License](https://img.shields.io/badge/license-source--available-5c6270?style=flat-square)
 
+[Features](#-features) · [Getting started](#-getting-started) · [Your data](#-where-your-data-lives) · [Command line](#%EF%B8%8F-command-line) · [Privacy](#-data-sources--privacy) · [Docs](#-documentation)
+
 ### [⬇ Download the latest release](https://github.com/Akulav/iptrail/releases/latest)
 
-<sub>Every version is a <a href="https://github.com/Akulav/iptrail/releases">GitHub Release</a> with one file per system, its source archives (.zip, .tar.gz) and <code>SHA256SUMS.txt</code> with the SHA-256 checksum of each.</sub>
+<sub>Every version is a <a href="https://github.com/Akulav/iptrail/releases">GitHub Release</a> with one file per system, its source archives (.zip, .tar.gz) and their SHA-256 checksums.</sub>
 
 <img src="docs/screenshot.png" width="860" alt="IPTrail dashboard showing the current IP, a 'Masked' risk badge, stats, anonymity signals and change history">
 
@@ -35,11 +36,10 @@ One file per system. The same file installs the app the first time and updates i
 
 | Platform | File | Notes |
 | :-- | :-- | :-- |
-| 🪟 **Windows 10 / 11** (x64) | [`IPTrail-setup.exe`](https://github.com/Akulav/iptrail/releases/latest/download/IPTrail-setup.exe) | Asks where to install. No admin rights needed. Includes `iptrail-cli.exe` for terminals. |
-| 🐧 **Linux** (x64) | [`IPTrail-linux-x64`](https://github.com/Akulav/iptrail/releases/latest/download/IPTrail-linux-x64) | glibc 2.35+ (Ubuntu 22.04 or newer), X11 or Wayland |
-| 🍎 **macOS** (Apple Silicon) | [`IPTrail-macos-arm64`](https://github.com/Akulav/iptrail/releases/latest/download/IPTrail-macos-arm64) | macOS 12+ |
+| 🪟 **Windows 10 / 11** (x64) | [`iptrail-X.Y.Z-windows-x64-setup.exe`](https://github.com/Akulav/iptrail/releases/latest) | Asks where to install. No admin rights needed. Includes `iptrail-cli.exe` for terminals. |
+| 🐧 **Linux** (x64) | [`iptrail-X.Y.Z-linux-x64`](https://github.com/Akulav/iptrail/releases/latest) | glibc 2.35+ (Ubuntu 22.04 or newer), X11 or Wayland |
 
-Every release also ships `SHA256SUMS.txt` so you can verify your download.
+Every release also has `iptrail-X.Y.Z-SHA256SUMS.txt`, so you can check your download.
 
 ## ✨ Features
 
@@ -88,7 +88,7 @@ Every release also ships `SHA256SUMS.txt` so you can verify your download.
 ## 🚀 Getting started
 
 ### Windows
-1. Download **`IPTrail-setup.exe`** and run it.
+1. Download **`iptrail-X.Y.Z-windows-x64-setup.exe`** and run it.
 2. Pick the install folder (default `%LOCALAPPDATA%\Programs\IPTrail`, any folder you can write to works,
    e.g. `D:\Apps\IPTrail`). It adds Start-menu and (optional) Desktop shortcuts and an entry in *Settings → Apps*.
 3. Updates install into the same folder without asking: in-app with one click, or by running a newer setup.
@@ -101,20 +101,12 @@ Uninstall from *Settings → Apps*. The uninstaller asks whether to keep your se
 
 ### Linux
 ```bash
-chmod +x IPTrail-linux-x64
-./IPTrail-linux-x64
+chmod +x iptrail-*-linux-x64
+./iptrail-*-linux-x64
 ```
 It asks for an install folder (default `~/.local/share/IPTrail`), copies itself there and adds an app-menu entry with
 icon and an `iptrail` terminal command. *Just run it* skips installing. Running a newer download later offers to update
 the installed copy in its folder. Uninstall with `iptrail --uninstall`.
-
-### macOS (Apple Silicon)
-```bash
-chmod +x IPTrail-macos-arm64
-xattr -d com.apple.quarantine IPTrail-macos-arm64
-./IPTrail-macos-arm64
-```
-It asks for an install folder (default `~/Applications/IPTrail`) and creates `IPTrail.app` there.
 
 > 💡 Want it portable? Put an empty `portable.txt` next to the program (or start it with `--portable`): it then keeps
 > its data next to itself and never offers to install.
@@ -122,8 +114,7 @@ It asks for an install folder (default `~/Applications/IPTrail`) and creates `IP
 ## 📁 Where your data lives
 
 **In the install folder you chose**, next to the program. Nothing goes to `%APPDATA%`, `~/.config`, `~/.local/share`
-or `~/.cache`. The folder is remembered (Windows: by the setup; Linux/macOS: in `~/.config/iptrail/install-dir` or
-`~/Library/Application Support/iptrail/install-dir`), so updates keep everything in place. Settings, history and the
+or `~/.cache`. The folder is remembered (Windows: by the setup; Linux: in `~/.config/iptrail/install-dir`), so updates keep everything in place. Settings, history and the
 log from IPTrail 3.0 are moved in on the first start, also when the install folder is on another drive.
 
 | Path | Contents |
@@ -145,7 +136,7 @@ looks like this:
 ## 🖥️ Command line
 
 On Windows, use `iptrail-cli.exe` (installed next to the app) from a terminal: it is the same program built as a
-console app. On Linux and macOS, `iptrail` does both.
+console app. On Linux, `iptrail` does both.
 
 | Flag | Meaning |
 | :-- | :-- |
@@ -156,8 +147,8 @@ console app. On Linux and macOS, `iptrail` does both.
 | `--no-intel`, `--no-feeds` | Skip lookups / blocklists for this run |
 | `--paths` | Show where settings, history and logs live |
 | `--demo` | Open the app with sample data (offline) |
-| `--legacy-ui` | Windows: open the egui window that Linux and macOS use |
-| `--here` | Run without offering to install (Linux/macOS) |
+| `--legacy-ui` | Windows: open the egui window that Linux use |
+| `--here` | Run without offering to install (Linux) |
 | `--portable` | Keep data next to the program, never install |
 | `--uninstall` | Remove the installed app (Windows: starts the uninstaller) |
 | `--version` | Print the version and exit |
@@ -189,19 +180,19 @@ Releases follow the convention shared by every Akulav app ([docs/RELEASING.md](d
 1. Bump `version` in `Cargo.toml` and date its section in [`CHANGELOG.md`](CHANGELOG.md).
 2. Commit as `vX.Y.Z: …`, tag `vX.Y.Z` and push the commit and the tag.
 3. The tag runs [`release.yml`](.github/workflows/release.yml): the checks and builds in
-   [`ci.yml`](.github/workflows/ci.yml) run again, then a GitHub release is published with exactly `IPTrail-setup.exe`, `IPTrail-linux-x64` and `IPTrail-macos-arm64`,
-   plus `SHA256SUMS.txt` (which also covers the source archives). The notes come from the changelog.
+   [`ci.yml`](.github/workflows/ci.yml) run again, then a GitHub release is published with `iptrail-X.Y.Z-windows-x64-setup.exe`, `iptrail-X.Y.Z-linux-x64`
+   and `iptrail-X.Y.Z-SHA256SUMS.txt` (which also covers the source archives). The notes come from the changelog.
 4. Installed copies find the release on GitHub by themselves (10 seconds after start and every 6 hours, or with
    *Check for updates* in the footer).
 
 ### How updates are applied
 
 *Update* downloads this system's file into the install folder (`update/`) and checks that it is a program for this
-system and matches `SHA256SUMS.txt`; *Restart & update* then
+system and matches the release's checksums; *Restart & update* then
 
 - **Windows:** runs `IPTrail-setup.exe /VERYSILENT /UPDATE` with the current install folder. The setup closes the app,
   installs into the same folder and starts the new version.
-- **Linux / macOS:** swaps the binary in the install folder in place (re-signing the app on macOS) and restarts.
+- **Linux:** swaps the binary in the install folder in place and restarts.
 
 ### Building from source
 

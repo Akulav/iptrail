@@ -35,7 +35,7 @@ command line — sharing one monitoring engine.
 | `src/notify.rs` | Desktop notifications |
 | `src/demo.rs` | Sample data for `--demo` (RFC 5737 addresses only) |
 | `src/gui/` | **Windows:** the GPUI window (`app.rs` dashboard, settings, footer, dialogs; `input.rs` text field; `theme.rs` shared design tokens; `widgets.rs`). Native title bar, full-size caption buttons. Falls back to egui if it can't open; `--legacy-ui` forces egui |
-| `src/ui/mod.rs` | The egui app (Linux, macOS, `--legacy-ui`): dashboard, settings, dialogs |
+| `src/ui/mod.rs` | The egui app (Linux, `--legacy-ui`): dashboard, settings, dialogs |
 | `src/ui/theme.rs` | Palette, fonts (system UI font when available), widget styling |
 | `src/ui/widgets.rs` | Cards, pills, chips, vector status glyphs |
 | `src/ui/tray.rs` | Windows tray icon and menu |
