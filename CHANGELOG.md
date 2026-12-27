@@ -6,6 +6,8 @@ the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [4.3.0] - 2026-12-27
+
 ### Changed
 
 - **A new look, the one of [Fast Apps](https://github.com/Akulav/fast-apps)**, in both windows: a side bar with Overview, History, Settings and About, flat cards without borders, the same colours, and larger, calmer type.
@@ -195,6 +197,7 @@ IPTrail 3 is a ground-up rewrite of the original C#/WinForms **IPLogger** in Rus
 Last release of the original Windows-only IPLogger (C#, WinForms) using ipdata.co.
 Earlier 1.x/2.x versions are recorded in the git history.
 
-[Unreleased]: https://github.com/Akulav/iptrail/compare/v4.1.1...HEAD
+[Unreleased]: https://github.com/Akulav/iptrail/compare/v4.3.0...HEAD
+[4.3.0]: https://github.com/Akulav/iptrail/releases/tag/v4.3.0
 [4.1.1]: https://github.com/Akulav/iptrail/releases/tag/v4.1.1
 [3.0.0]: https://github.com/Akulav/iptrail/releases/tag/v3.0.0
