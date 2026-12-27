@@ -1,17 +1,17 @@
-//! The window on Windows, in GPUI (Zed's UI framework): a normal window with the system's own
-//! title bar, so the caption buttons are Windows' full-size ones with snap layouts. Linux and
-//! macOS (and `--legacy-ui` on Windows) use the egui window in `ui/`.
+//! The window on Windows, in GPUI (Zed's UI framework), in the look of Fast Apps: the title bar is part
+//! of the window, which draws the minimise, maximise and close buttons itself. Windows still knows them
+//! as such, so they keep their size and the snap layouts. Linux (and `--legacy-ui`) uses the egui
+//! window in `ui/`.
 //!
 //! It is drawn only when something changes: the monitor and the tray wake it through a channel,
-//! and a timer once a minute keeps the relative times current. Hidden in the tray, it does nothing.
+//! and a timer twice a minute keeps the relative times current. Hidden in the tray, it does nothing.
 
 mod app;
+mod glow;
 mod input;
+mod pages;
 mod theme;
 mod widgets;
-
-use std::borrow::Cow;
-use std::sync::OnceLock;
 
 use gpui::{
     prelude::*, px, size, App, Application, Bounds, Global, Point, TitlebarOptions, Window, WindowBounds,
@@ -26,31 +26,6 @@ pub use theme::Theme;
 /// The window's theme, for views drawn without access to the root (text fields, tooltips).
 pub struct CurrentTheme(pub Theme);
 impl Global for CurrentTheme {}
-
-pub struct Fonts {
-    pub ui: &'static str,
-    pub display: &'static str,
-    pub mono: &'static str,
-}
-
-static FONTS: OnceLock<Fonts> = OnceLock::new();
-
-pub fn fonts() -> &'static Fonts {
-    FONTS.get_or_init(|| Fonts { ui: "Segoe UI", display: "Segoe UI", mono: "Consolas" })
-}
-
-/// Segoe UI Variable and Cascadia Mono are Windows 11 fonts; Windows 10 gets Segoe UI and Consolas.
-fn pick_fonts(cx: &App) {
-    let names = cx.text_system().all_font_names();
-    let first = |options: &[&'static str], fallback: &'static str| {
-        options.iter().copied().find(|n| names.iter().any(|f| f == n)).unwrap_or(fallback)
-    };
-    let _ = FONTS.set(Fonts {
-        ui: first(&[theme::FONT, "Segoe UI"], "Segoe UI"),
-        display: first(&[theme::FONT_DISPLAY, "Segoe UI Semibold", "Segoe UI"], "Segoe UI"),
-        mono: first(&[theme::FONT_MONO, "Consolas"], "Consolas"),
-    });
-}
 
 /// Where the window was, kept in the data folder like everything else.
 #[derive(Serialize, Deserialize)]
@@ -101,7 +76,8 @@ pub(crate) fn hwnd(window: &Window) -> Option<isize> {
 
 pub(crate) mod native {
     use windows_sys::Win32::UI::WindowsAndMessaging::{
-        IsIconic, IsWindowVisible, SetForegroundWindow, ShowWindow, SW_HIDE, SW_RESTORE, SW_SHOW,
+        IsIconic, IsWindowVisible, SetForegroundWindow, ShowWindow, SystemParametersInfoW,
+        SPI_GETCLIENTAREAANIMATION, SW_HIDE, SW_RESTORE, SW_SHOW,
     };
 
     fn h(hwnd: isize) -> windows_sys::Win32::Foundation::HWND {
@@ -131,6 +107,14 @@ pub(crate) mod native {
         unsafe { IsIconic(h(hwnd)) != 0 }
     }
 
+    /// False if the user turned animations off in Windows.
+    pub fn animations() -> bool {
+        let mut on: i32 = 1;
+        // SAFETY: this action writes one BOOL to the pointer, which lives longer than the call.
+        unsafe { SystemParametersInfoW(SPI_GETCLIENTAREAANIMATION, 0, (&raw mut on).cast(), 0) };
+        on != 0
+    }
+
     pub fn visible(hwnd: isize) -> bool {
         // SAFETY: as above.
         unsafe { IsWindowVisible(h(hwnd)) != 0 && IsIconic(h(hwnd)) == 0 }
@@ -144,10 +128,6 @@ pub fn run(paths: Paths, settings: Settings, startup: StartupInfo) -> bool {
     let opened_ok = std::rc::Rc::new(std::cell::Cell::new(false));
     let ok = opened_ok.clone();
     Application::new().run(move |cx: &mut App| {
-        let _ = cx
-            .text_system()
-            .add_fonts(vec![Cow::Borrowed(include_bytes!("../../assets/fonts/Phosphor.ttf").as_slice())]);
-        pick_fonts(cx);
         input::bind_keys(cx);
         app::bind_keys(cx);
 
@@ -169,10 +149,10 @@ pub fn run(paths: Paths, settings: Settings, startup: StartupInfo) -> bool {
         };
         let options = WindowOptions {
             window_bounds: Some(bounds),
-            // The system title bar: Windows draws the full-size caption buttons with snap layouts.
+            // the strip at the top is ours (`IpTrail::caption`)
             titlebar: Some(TitlebarOptions {
                 title: Some("IPTrail".into()),
-                appears_transparent: false,
+                appears_transparent: true,
                 traffic_light_position: None,
             }),
             window_min_size: Some(size(px(820.), px(580.))),

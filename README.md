@@ -24,7 +24,7 @@ No spyware. No telemetry. No API keys. One file per system that installs and upd
 
 <sub>Every version is a <a href="https://github.com/Akulav/iptrail/releases">GitHub Release</a> with one file per system, its source archives (.zip, .tar.gz) and their SHA-256 checksums.</sub>
 
-<img src="docs/screenshot.png" width="860" alt="IPTrail dashboard showing the current IP, a 'Masked' risk badge, stats, anonymity signals and change history">
+<img src="docs/screenshot.png" width="860" alt="IPTrail's overview: the current address with the verdict 'Masked', signals, network details and the latest changes">
 
 </div>
 
@@ -183,7 +183,7 @@ Releases follow the convention shared by every Akulav app ([docs/RELEASING.md](d
    [`ci.yml`](.github/workflows/ci.yml) run again, then a GitHub release is published with `iptrail-X.Y.Z-windows-x64-setup.exe`, `iptrail-X.Y.Z-linux-x64`
    and `iptrail-X.Y.Z-SHA256SUMS.txt` (which also covers the source archives). The notes come from the changelog.
 4. Installed copies find the release on GitHub by themselves (10 seconds after start and every 6 hours, or with
-   *Check for updates* in the footer).
+   *Check now* under **About**).
 
 ### How updates are applied
 

@@ -14,13 +14,44 @@ use chrono::{DateTime, Local};
 use eframe::egui::{self, Color32, FontId, Layout, RichText, ScrollArea, Ui, ViewportCommand};
 use std::path::Path;
 use std::time::{Duration, Instant};
-use theme::{AMBER, CYAN, FAINT, GREEN, INDIGO, MUTED, RED, TEXT};
+use theme::{ACCENT, BAD, DIM, GOOD, MASKED, TEXT, WARN};
 use widgets::{
-    caption, card, chip, ghost_button, kv_row, pill, primary_button, section_title, signal_row, stat, Glyph,
+    bold, button, card, detail, fact, heading, one_line, setting, signal, small, switch_card, tag, Glyph,
+    Kind,
 };
 
 pub const APP_NAME: &str = "IPTrail";
-const REPO_URL: &str = "https://github.com/Akulav/ip-change-logger";
+const AUTHOR_URL: &str = "https://github.com/Akulav";
+const REPO_URL: &str = "https://github.com/Akulav/iptrail";
+
+/// The side bar.
+const SIDE: f32 = 196.0;
+/// A line of the history.
+const ROW: f32 = 32.0;
+
+#[derive(Clone, Copy, PartialEq)]
+enum Page {
+    Overview,
+    History,
+    Settings,
+    About,
+}
+
+const PAGES: [(Page, Glyph, &str); 4] = [
+    (Page::Overview, Glyph::Globe, "Overview"),
+    (Page::History, Glyph::Clock, "History"),
+    (Page::Settings, Glyph::Sliders, "Settings"),
+    (Page::About, Glyph::Heart, "About"),
+];
+
+/// What a page wants done once it no longer holds the monitor's state.
+#[derive(Default)]
+struct Wishes {
+    copy: Option<String>,
+    open_folder: bool,
+    clear: bool,
+    show_all: bool,
+}
 
 pub fn run(paths: Paths, settings: Settings, startup: crate::install::StartupInfo) -> eframe::Result {
     let icon =
@@ -30,7 +61,7 @@ pub fn run(paths: Paths, settings: Settings, startup: crate::install::StartupInf
             .with_title(APP_NAME)
             .with_app_id("iptrail")
             .with_inner_size([1080.0, 760.0])
-            .with_min_inner_size([780.0, 560.0])
+            .with_min_inner_size([820.0, 580.0])
             .with_icon(icon),
         ..Default::default()
     };
@@ -45,8 +76,7 @@ struct App {
     paths: Paths,
     settings: Settings,
     logo: Option<egui::TextureHandle>,
-    settings_open: bool,
-    settings_tab: usize,
+    page: Page,
     log_path_edit: String,
     confirm_clear: bool,
     toast: Option<(String, Instant)>,
@@ -110,8 +140,7 @@ impl App {
             paths,
             settings,
             logo,
-            settings_open: false,
-            settings_tab: 0,
+            page: Page::Overview,
             confirm_clear: false,
             toast,
             #[cfg(windows)]
@@ -154,7 +183,7 @@ impl App {
 }
 
 fn load_logo(ctx: &egui::Context) -> Option<egui::TextureHandle> {
-    let img = image::load_from_memory(include_bytes!("../../assets/icon-64.png")).ok()?.into_rgba8();
+    let img = image::load_from_memory(include_bytes!("../../assets/icon-256.png")).ok()?.into_rgba8();
     let size = [img.width() as usize, img.height() as usize];
     let color = egui::ColorImage::from_rgba_unmultiplied(size, img.as_raw());
     Some(ctx.load_texture("logo", color, egui::TextureOptions::LINEAR))
@@ -233,22 +262,27 @@ impl eframe::App for App {
             return;
         }
 
-        egui::Panel::top("top")
-            .frame(egui::Frame::new().inner_margin(egui::Margin { left: 24, right: 24, top: 12, bottom: 4 }))
-            .show(ui, |ui| self.top_bar(ui));
+        egui::Panel::left("side")
+            .resizable(false)
+            .show_separator_line(false)
+            .exact_size(SIDE)
+            .frame(egui::Frame::new().fill(theme::SURFACE).inner_margin(egui::Margin::symmetric(10, 12)))
+            .show(ui, |ui| self.side_bar(ui));
 
-        egui::Panel::bottom("footer")
-            .frame(egui::Frame::new().inner_margin(egui::Margin { left: 24, right: 24, top: 6, bottom: 12 }))
-            .show(ui, |ui| self.footer(ui));
-
+        // cards have their own margins, so that the scroll bar is at the window's edge
+        let side = if matches!(self.page, Page::Overview | Page::History) { 20 } else { 4 };
         egui::CentralPanel::default()
-            .frame(egui::Frame::new().inner_margin(egui::Margin { left: 24, right: 24, top: 6, bottom: 6 }))
-            .show(ui, |ui| {
-                if self.settings_open {
-                    widgets::centered(ui, 860.0, |ui| self.settings_page(ui));
-                } else {
-                    widgets::centered(ui, 1400.0, |ui| self.dashboard(ui));
-                }
+            .frame(egui::Frame::new().inner_margin(egui::Margin {
+                left: side,
+                right: side,
+                top: 16,
+                bottom: 4,
+            }))
+            .show(ui, |ui| match self.page {
+                Page::Overview => self.overview(ui),
+                Page::History => self.history(ui),
+                Page::Settings => self.settings_page(ui),
+                Page::About => self.about(ui),
             });
 
         self.clear_confirmation(&ctx);
@@ -264,284 +298,305 @@ impl eframe::App for App {
 // Sections
 
 impl App {
-    fn top_bar(&mut self, ui: &mut Ui) {
-        let (running, checking) = {
-            let s = self.monitor.state();
-            (s.running, s.checking)
-        };
+    fn side_bar(&mut self, ui: &mut Ui) {
+        ui.spacing_mut().item_spacing.y = 4.0;
+        ui.add_space(4.0);
         ui.horizontal(|ui| {
-            if let Some(logo) = &self.logo {
-                ui.add(egui::Image::new(logo).fit_to_exact_size(egui::vec2(34.0, 34.0)));
-            }
-            ui.add_space(4.0);
-            ui.vertical(|ui| {
-                ui.spacing_mut().item_spacing.y = 0.0;
-                ui.label(RichText::new(APP_NAME).font(FontId::new(21.0, theme::strong())).color(TEXT));
-                ui.label(RichText::new("Public IP monitor").size(12.0).color(MUTED));
-            });
-            ui.add_space(8.0);
-            if checking {
-                pill(ui, "Checking…", CYAN);
-            } else if running {
-                pill(ui, "Monitoring", GREEN);
-            } else {
-                pill(ui, "Paused", AMBER);
-            }
-
-            ui.with_layout(Layout::right_to_left(egui::Align::Center), |ui| {
-                if widgets::toggle_button(ui, self.settings_open, "⚙  Settings").clicked() {
-                    self.settings_open = !self.settings_open;
-                }
-                if ghost_button(ui, "⟳  Check now").on_hover_text("Check the public IP immediately").clicked()
-                {
-                    self.monitor.send(Command::CheckNow);
-                }
-                let (label, color, cmd) = if running {
-                    ("Pause", AMBER, Command::Pause)
-                } else {
-                    ("Start monitoring", GREEN, Command::Start)
-                };
-                if primary_button(ui, label, color).clicked() {
-                    self.monitor.send(cmd);
-                }
-            });
+            ui.add_space(10.0);
+            ui.label(RichText::new(APP_NAME).font(bold(20.0)));
         });
-        ui.add_space(6.0);
+        ui.add_space(12.0);
+        for (page, symbol, name) in PAGES {
+            if widgets::side_item(ui, symbol, name, self.page == page).clicked() {
+                self.page = page;
+            }
+        }
+        ui.with_layout(Layout::bottom_up(egui::Align::Min), |ui| {
+            ui.add_space(4.0);
+            ui.horizontal(|ui| {
+                ui.add_space(10.0);
+                if widgets::signature(ui, 13.0).clicked() {
+                    ui.ctx().open_url(egui::OpenUrl::new_tab(AUTHOR_URL));
+                }
+            });
+            // only while there is something to do about an update; the rest is on the about page
+            use crate::install::gui::UpdateStatus as Status;
+            let offer = matches!(
+                self.updater.status(),
+                Status::Available(_) | Status::Downloading { .. } | Status::Ready(..)
+            );
+            if offer {
+                self.update_control(ui);
+            }
+        });
     }
 
-    fn dashboard(&mut self, ui: &mut Ui) {
-        let mut copy: Option<String> = None;
-        let mut open_folder = false;
-        let mut ask_clear = false;
+    fn update_control(&mut self, ui: &mut Ui) {
+        if self.updater.ui(ui) {
+            // An update was started: quit for real (never hide to the tray) so it can replace us.
+            self.quitting = true;
+            ui.ctx().send_viewport_cmd(ViewportCommand::Close);
+        }
+    }
 
+    fn overview(&mut self, ui: &mut Ui) {
+        let mut wishes = Wishes::default();
         {
             let s = self.monitor.state();
-            ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
-                hero(ui, &s, &mut copy);
-                ui.add_space(8.0);
-                stats_row(ui, &s);
-                ui.add_space(8.0);
-
-                // Fits the window without scrolling: three columns, and the history list takes the
-                // height that's left (card margins + header ≈ 80 px). The page scrolls only when the
-                // window is too small for that.
-                let list_h = (ui.available_height() - 80.0).max(160.0);
-                let wide = ui.available_width() > 860.0;
-                if wide {
-                    ui.columns(3, |cols| {
-                        signals_card(&mut cols[0], s.intel.as_ref(), s.current.is_some());
-                        details_card(&mut cols[1], s.intel.as_ref());
-                        history_card(&mut cols[2], &s, list_h, &mut open_folder, &mut ask_clear, &mut copy);
-                    });
-                } else {
-                    signals_card(ui, s.intel.as_ref(), s.current.is_some());
-                    ui.add_space(12.0);
-                    details_card(ui, s.intel.as_ref());
-                    ui.add_space(12.0);
-                    history_card(ui, &s, 470.0, &mut open_folder, &mut ask_clear, &mut copy);
-                }
+            if let Some(cmd) = bar(ui, &s) {
+                self.monitor.send(cmd);
+            }
+            ui.add_space(2.0);
+            hero(ui, &s, &mut wishes);
+            ui.columns(2, |cols| {
+                signals_card(&mut cols[0], s.intel.as_ref(), s.current.is_some());
+                details_card(&mut cols[1], s.intel.as_ref());
             });
+            egui::Panel::bottom("status")
+                .show_separator_line(false)
+                .frame(egui::Frame::new().inner_margin(egui::Margin { left: 8, right: 8, top: 4, bottom: 6 }))
+                .show(ui, |ui| status_line(ui, &s));
+            latest_card(ui, &s, &mut wishes);
         }
+        self.fulfil(ui, wishes);
+    }
 
-        if let Some(text) = copy {
+    fn fulfil(&mut self, ui: &Ui, wishes: Wishes) {
+        if let Some(text) = wishes.copy {
             ui.ctx().copy_text(text.clone());
             self.notify_toast(format!("Copied {text}"));
         }
-        if open_folder {
+        if wishes.open_folder {
             let log = self.settings.log_file(&self.paths);
             let dir = log.parent().unwrap_or(self.paths.data_dir()).to_path_buf();
             if let Err(e) = open_path(&dir) {
-                self.notify_toast(format!("Could not open folder: {e}"));
+                self.notify_toast(format!("Could not open the folder: {e}"));
             }
         }
-        if ask_clear {
+        if wishes.clear {
             self.confirm_clear = true;
         }
+        if wishes.show_all {
+            self.page = Page::History;
+        }
     }
 
-    fn footer(&mut self, ui: &mut Ui) {
-        let s = self.monitor.state();
-        ui.horizontal_wrapped(|ui| {
-            ui.spacing_mut().item_spacing.x = 14.0;
-            if let Some(err) = &s.last_error {
-                ui.label(RichText::new(format!("⚠ {err}")).size(12.0).color(RED));
-            } else if let Some(w) = s.warnings.first() {
-                ui.label(RichText::new(format!("⚠ {w}")).size(12.0).color(AMBER))
-                    .on_hover_text(s.warnings.join("\n"));
-            } else if let Some(p) = s.provider {
-                ui.label(RichText::new(format!("● Connected via {p}")).size(12.0).color(MUTED));
+    fn history(&mut self, ui: &mut Ui) {
+        let mut wishes = Wishes::default();
+        {
+            let s = self.monitor.state();
+            let entries = s.history.entries();
+            let changes = entries.iter().filter(|e| e.previous.is_some()).count();
+            ui.horizontal(|ui| {
+                heading(ui, "History");
+                let words = plural(changes as u64, "change of your address", "changes of your address");
+                ui.label(RichText::new(words).size(13.0).color(DIM));
+                ui.with_layout(Layout::right_to_left(egui::Align::Center), |ui| {
+                    wishes.clear = !entries.is_empty() && button(ui, Kind::Plain, "Clear…").clicked();
+                    wishes.open_folder = button(ui, Kind::Plain, "Open the log folder").clicked();
+                });
+            });
+            ui.spacing_mut().item_spacing.y = 0.0;
+            ui.add_space(6.0);
+            if entries.is_empty() {
+                ui.add_space(ui.available_height() * 0.4);
+                ui.vertical_centered(|ui| {
+                    ui.label(RichText::new("Nothing yet").font(bold(20.0)));
+                    ui.add_space(6.0);
+                    ui.label(RichText::new("Every change of your address will appear here.").color(DIM));
+                });
+            } else {
+                let (rect, _) =
+                    ui.allocate_exact_size(egui::vec2(ui.available_width(), 28.0), egui::Sense::hover());
+                let names = ["Address", "Since", "Place", "Provider", "Signals"];
+                for (cell, name) in cells(rect).into_iter().zip(names) {
+                    if let Some(cell) = cell {
+                        let left = cell.left() + if name == "Address" { 17.0 } else { 0.0 };
+                        let at = egui::pos2(left, cell.center().y);
+                        ui.painter().text(
+                            at,
+                            egui::Align2::LEFT_CENTER,
+                            name,
+                            FontId::proportional(12.0),
+                            DIM,
+                        );
+                    }
+                }
+                widgets::separator(ui);
+                let last = entries.len() - 1;
+                ScrollArea::vertical().auto_shrink([false, false]).show_rows(
+                    ui,
+                    ROW,
+                    last + 1,
+                    |ui, range| {
+                        for i in range {
+                            history_row(ui, &entries[last - i], i == 0, &mut wishes.copy);
+                        }
+                    },
+                );
             }
+        }
+        self.fulfil(ui, wishes);
+    }
 
-            ui.with_layout(Layout::right_to_left(egui::Align::Center), |ui| {
-                ui.hyperlink_to(
-                    RichText::new(format!("v{}", env!("CARGO_PKG_VERSION"))).size(12.0),
-                    REPO_URL,
-                );
-                if self.updater.ui(ui) {
-                    // An update was started: quit for real (never hide to the tray) so it can replace us.
-                    self.quitting = true;
-                    ui.ctx().send_viewport_cmd(ViewportCommand::Close);
-                }
-                ui.label(
-                    RichText::new("Data: ip-api.com · ipwho.is · Tor Project · blocklist.de · FireHOL")
-                        .size(12.0)
-                        .color(FAINT),
-                );
-            });
+    fn settings_page(&mut self, ui: &mut Ui) {
+        ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
+            widgets::centered(ui, 720.0, |ui| self.settings_cards(ui));
         });
     }
 
-    /// The settings page, shown in the main area in place of the dashboard. Each tab is short enough to
-    /// fit without scrolling.
-    fn settings_page(&mut self, ui: &mut Ui) {
-        let tray = self.has_tray();
-        let tabs: &[&str] = if tray {
-            &["Monitoring", "Intelligence", "Window", "Files"]
-        } else {
-            &["Monitoring", "Intelligence", "Files"]
-        };
-        self.settings_tab = self.settings_tab.min(tabs.len() - 1);
-        // Same tab names map to the same pages whether or not the tray tab is there.
-        let page = match tabs[self.settings_tab] {
-            "Monitoring" => 0,
-            "Intelligence" => 1,
-            "Window" => 2,
-            _ => 3,
-        };
-
+    fn settings_cards(&mut self, ui: &mut Ui) {
+        ui.label(RichText::new("Settings").font(bold(20.0)));
         ui.add_space(4.0);
-        ui.horizontal(|ui| {
-            ui.vertical(|ui| {
-                ui.spacing_mut().item_spacing.y = 0.0;
-                ui.label(RichText::new("Settings").font(FontId::new(20.0, theme::strong())).color(TEXT));
-                ui.label(RichText::new("Changes are saved right away.").size(12.0).color(MUTED));
-            });
-            ui.with_layout(Layout::right_to_left(egui::Align::Center), |ui| {
-                if ghost_button(ui, "Close").clicked() {
-                    self.settings_open = false;
-                }
-            });
-        });
-        ui.add_space(10.0);
-        widgets::tab_strip(ui, tabs, &mut self.settings_tab);
-        ui.add_space(12.0);
-
+        let tray = self.has_tray();
         let mut changed = false;
         let st = &mut self.settings;
-        card(ui, |ui| match page {
-            0 => {
-                section_title(ui, "Monitoring");
-                ui.add_space(4.0);
-                setting_row(ui, "Check every", "How often the public IP is looked up", |ui| {
-                    ui.spacing_mut().slider_width = 220.0;
-                    changed |= ui
-                        .add(
-                            egui::Slider::new(&mut st.interval_secs, MIN_INTERVAL_SECS..=MAX_INTERVAL_SECS)
-                                .logarithmic(true)
-                                .suffix(" s"),
-                        )
-                        .drag_stopped();
-                });
-                setting_row(
-                    ui,
-                    "Check less often while nothing changes",
-                    "Up to every 5 minutes; a new network (VPN, Wi-Fi) is still checked within seconds",
-                    |ui| {
-                        changed |= widgets::switch(ui, &mut st.adaptive);
-                    },
-                );
-                setting_row(ui, "Start monitoring when IPTrail opens", "", |ui| {
-                    changed |= widgets::switch(ui, &mut st.auto_start);
-                });
-                setting_row(
-                    ui,
-                    "Notify me when the IP changes",
-                    "A desktop notification for every change",
-                    |ui| {
-                        changed |= widgets::switch(ui, &mut st.notifications);
-                    },
-                );
-            }
-            1 => {
-                section_title(ui, "Intelligence");
-                ui.label(RichText::new("Free sources, no API key needed.").size(12.0).color(MUTED));
-                ui.add_space(4.0);
-                setting_row(
-                    ui,
-                    "Location, network and proxy/VPN status",
-                    "ip-api.com, falling back to ipwho.is",
-                    |ui| changed |= widgets::switch(ui, &mut st.ip_intel),
-                );
-                setting_row(
-                    ui,
-                    "Tor and abuse blocklists",
-                    "Tor Project exit list, blocklist.de and FireHOL level 1, cached locally",
-                    |ui| changed |= widgets::switch(ui, &mut st.threat_feeds),
-                );
-            }
-            2 => {
-                section_title(ui, "System tray");
-                ui.add_space(4.0);
-                setting_row(
-                    ui,
-                    "Minimize to tray",
-                    "The window hides to the tray icon when minimized",
-                    |ui| {
-                        changed |= widgets::switch(ui, &mut st.minimize_to_tray);
-                    },
-                );
-                setting_row(ui, "Close button hides to tray", "Quit from the tray menu instead", |ui| {
-                    changed |= widgets::switch(ui, &mut st.close_to_tray);
-                });
-            }
-            _ => {
-                section_title(ui, "Change log file");
-                ui.label(
-                    RichText::new("A plain-text line for every change. Leave empty to use the default.")
-                        .size(12.0)
-                        .color(MUTED),
-                );
-                ui.add_space(8.0);
-                // Right to left: the button takes what it needs and the field fills what is left.
-                ui.horizontal(|ui| {
-                    ui.with_layout(Layout::right_to_left(egui::Align::Center), |ui| {
-                        if ghost_button(ui, "Reset").clicked() {
-                            self.log_path_edit.clear();
-                            st.log_path = None;
-                            changed = true;
-                        }
-                        let hint = self.paths.default_log.display().to_string();
-                        let resp = ui.add(
-                            egui::TextEdit::singleline(&mut self.log_path_edit)
-                                .hint_text(hint)
-                                .min_size(egui::vec2(0.0, 32.0))
-                                .desired_width(ui.available_width()),
-                        );
-                        if resp.lost_focus() {
-                            let trimmed = self.log_path_edit.trim();
-                            st.log_path = (!trimmed.is_empty()).then(|| trimmed.into());
-                            changed = true;
-                        }
-                    });
-                });
-                ui.add_space(12.0);
-                ui.separator();
-                ui.add_space(4.0);
-                setting_row(ui, "Data folder", "Settings, history and cache", |ui| {
-                    if widgets::row_button(ui, "Open data folder").clicked() {
-                        let _ = open_path(self.paths.data_dir());
+        setting(ui, "Check every", "How often your public address is looked up.", 300.0, |ui| {
+            ui.spacing_mut().slider_width = 200.0;
+            let range = MIN_INTERVAL_SECS..=MAX_INTERVAL_SECS;
+            let slider = egui::Slider::new(&mut st.interval_secs, range).logarithmic(true).suffix(" s");
+            let resp = ui.add(slider);
+            changed |= resp.drag_stopped() || (resp.changed() && !resp.dragged());
+        });
+        changed |= switch_card(
+            ui,
+            "Check less often while nothing changes",
+            "Up to every 5 minutes after quiet checks. A new network (VPN, Wi-Fi, cable) is still noticed within \
+             seconds, without any request.",
+            &mut st.adaptive,
+        );
+        changed |= switch_card(
+            ui,
+            "Start monitoring when IPTrail opens",
+            "Otherwise it waits until you press the button.",
+            &mut st.auto_start,
+        );
+        changed |= switch_card(
+            ui,
+            "Tell me when the address changes",
+            "A desktop notification for every change.",
+            &mut st.notifications,
+        );
+        changed |= switch_card(
+            ui,
+            "Location, network and VPN",
+            "Asks ip-api.com, or ipwho.is if that fails. Answers are kept for a week, so going back to an address \
+             costs no request.",
+            &mut st.ip_intel,
+        );
+        changed |= switch_card(
+            ui,
+            "Tor and abuse lists",
+            "From the Tor Project, blocklist.de and FireHOL. They are kept on disk, and your address is looked up \
+             in them here.",
+            &mut st.threat_feeds,
+        );
+        if tray {
+            changed |= switch_card(
+                ui,
+                "Minimize to the tray",
+                "The window hides next to the clock instead of in the taskbar.",
+                &mut st.minimize_to_tray,
+            );
+            changed |= switch_card(
+                ui,
+                "Keep running when closed",
+                "Closing hides the window next to the clock. To quit, right-click the icon there.",
+                &mut st.close_to_tray,
+            );
+        }
+        card(ui, |ui| {
+            heading(ui, "Log file");
+            let words = "A line of plain text for every change. Leave it empty for the usual place.";
+            ui.label(RichText::new(words).size(13.0).color(DIM));
+            // Right to left: the button takes what it needs and the field fills what is left.
+            ui.allocate_ui_with_layout(
+                egui::vec2(ui.available_width(), 34.0),
+                Layout::right_to_left(egui::Align::Center),
+                |ui| {
+                    if button(ui, Kind::Plain, "Reset").clicked() {
+                        self.log_path_edit.clear();
+                        st.log_path = None;
+                        changed = true;
                     }
-                });
-                setting_row(ui, "Project page", "Source code, releases and issues on GitHub", |ui| {
-                    if widgets::row_button(ui, "Open on GitHub").clicked() {
-                        ui.ctx().open_url(egui::OpenUrl::new_tab(REPO_URL));
+                    let field = egui::TextEdit::singleline(&mut self.log_path_edit)
+                        .hint_text(self.paths.default_log.display().to_string())
+                        .margin(egui::Margin::symmetric(10, 8))
+                        .desired_width(ui.available_width());
+                    if ui.add(field).lost_focus() {
+                        let trimmed = self.log_path_edit.trim();
+                        st.log_path = (!trimmed.is_empty()).then(|| trimmed.into());
+                        changed = true;
                     }
-                });
+                },
+            );
+        });
+        let folder = self.paths.data_dir().display().to_string();
+        setting(ui, "Data folder", &folder, 90.0, |ui| {
+            if button(ui, Kind::Plain, "Open").clicked() {
+                let _ = open_path(self.paths.data_dir());
             }
         });
+        ui.add_space(8.0);
         if changed {
             self.apply_settings();
         }
+    }
+
+    fn about(&mut self, ui: &mut Ui) {
+        ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
+            widgets::centered(ui, 720.0, |ui| self.about_cards(ui));
+        });
+    }
+
+    fn about_cards(&mut self, ui: &mut Ui) {
+        ui.horizontal(|ui| {
+            if let Some(logo) = &self.logo {
+                ui.add(egui::Image::new(logo).fit_to_exact_size(egui::vec2(88.0, 88.0)));
+            }
+            ui.add_space(10.0);
+            ui.vertical(|ui| {
+                ui.spacing_mut().item_spacing.y = 3.0;
+                ui.add_space(4.0);
+                ui.label(RichText::new(APP_NAME).font(bold(24.0)));
+                ui.label(RichText::new(format!("Version {}", env!("CARGO_PKG_VERSION"))).color(DIM));
+                if widgets::signature(ui, 16.0).clicked() {
+                    ui.ctx().open_url(egui::OpenUrl::new_tab(AUTHOR_URL));
+                }
+            });
+        });
+        ui.add_space(8.0);
+        setting(
+            ui,
+            "Watches your public address and notes every change",
+            "No ads, no telemetry, no account. Written in Rust, drawn by your graphics card.",
+            0.0,
+            |_| {},
+        );
+        if Updater::enabled() {
+            let words = "Looks for a new version on GitHub every 6 hours.";
+            setting(ui, "Updates", words, 180.0, |ui| self.update_control(ui));
+        }
+        setting(
+            ui,
+            "Thanks to",
+            "ip-api.com, ipwho.is, the Tor Project, blocklist.de and FireHOL for what they tell about an address. \
+             egui draws this window.",
+            0.0,
+            |_| {},
+        );
+        ui.add_space(4.0);
+        ui.horizontal(|ui| {
+            if button(ui, Kind::Accent, "Akulav on GitHub").clicked() {
+                ui.ctx().open_url(egui::OpenUrl::new_tab(AUTHOR_URL));
+            }
+            if button(ui, Kind::Plain, "Project page").clicked() {
+                ui.ctx().open_url(egui::OpenUrl::new_tab(REPO_URL));
+            }
+            ui.with_layout(Layout::right_to_left(egui::Align::Center), |ui| {
+                ui.label(small("© 2026 Akulav. Source-available.", DIM));
+            });
+        });
     }
 
     fn clear_confirmation(&mut self, ctx: &egui::Context) {
@@ -550,19 +605,20 @@ impl App {
         }
         let modal = egui::Modal::new(egui::Id::unique("confirm-clear")).show(ctx, |ui| {
             ui.set_width(340.0);
-            ui.label(RichText::new("Clear history?").font(FontId::new(17.0, theme::strong())));
+            ui.label(RichText::new("Clear the history?").font(bold(18.0)));
             ui.add_space(4.0);
             ui.label(
                 RichText::new("Removes every recorded change from IPTrail. The plain-text log file is kept.")
-                    .color(MUTED),
+                    .size(13.0)
+                    .color(DIM),
             );
             ui.add_space(12.0);
             ui.with_layout(Layout::right_to_left(egui::Align::Center), |ui| {
-                if primary_button(ui, "Clear", RED).clicked() {
+                if button(ui, Kind::Danger, "Clear").clicked() {
                     self.monitor.send(Command::ClearHistory);
                     self.confirm_clear = false;
                 }
-                if ghost_button(ui, "Cancel").clicked() {
+                if button(ui, Kind::Plain, "Cancel").clicked() {
                     self.confirm_clear = false;
                 }
             });
@@ -579,315 +635,274 @@ impl App {
             return;
         }
         egui::Area::new(egui::Id::unique("toast"))
-            .anchor(egui::Align2::CENTER_BOTTOM, egui::vec2(0.0, -48.0))
+            .anchor(egui::Align2::CENTER_BOTTOM, egui::vec2(SIDE / 2.0, -24.0))
             .interactable(false)
             .show(ctx, |ui| {
                 egui::Frame::new()
-                    .fill(theme::SURFACE_HI)
-                    .stroke(egui::Stroke::new(1.0, theme::tint(CYAN, 0.5)))
-                    .corner_radius(theme::RADIUS)
-                    .inner_margin(egui::Margin::symmetric(14, 8))
-                    .show(ui, |ui| ui.label(RichText::new(text.as_str()).color(TEXT)));
+                    .fill(theme::RAISED)
+                    .corner_radius(theme::R_BUTTON)
+                    .inner_margin(egui::Margin::symmetric(16, 8))
+                    .show(ui, |ui| ui.label(RichText::new(text.as_str()).size(13.0)));
             });
         ctx.request_repaint_after(Duration::from_millis(100));
     }
 }
 
 // ---------------------------------------------------------------------------
-// Dashboard pieces (pure functions of the monitor state)
+// Pieces of the overview (pure functions of the monitor state)
 
-fn hero(ui: &mut Ui, s: &State, copy: &mut Option<String>) {
+/// What is going on, and the buttons.
+fn bar(ui: &mut Ui, s: &State) -> Option<Command> {
+    let mut wish = None;
+    let (words, color) = match (s.checking, s.running, s.offline) {
+        (true, ..) => ("Checking…", ACCENT),
+        (_, true, true) => ("Offline", WARN),
+        (_, true, false) => ("Monitoring", GOOD),
+        _ => ("Paused", WARN),
+    };
+    let next = match (s.running, s.checking, s.offline, s.next_check) {
+        (_, true, ..) | (false, ..) => String::new(),
+        (true, _, true, _) => "Waiting for a network".into(),
+        (true, false, false, Some(at)) => {
+            format!("Next check in {}", short_duration(at.saturating_duration_since(Instant::now())))
+        }
+        (true, false, false, None) => "Starting…".into(),
+    };
+    ui.horizontal(|ui| {
+        let (dot, _) = ui.allocate_exact_size(egui::vec2(8.0, 8.0), egui::Sense::hover());
+        ui.painter().circle_filled(dot.center(), 4.0, color);
+        heading(ui, words);
+        ui.label(RichText::new(next).size(13.0).color(DIM));
+        ui.with_layout(Layout::right_to_left(egui::Align::Center), |ui| {
+            let (kind, name, cmd) = if s.running {
+                (Kind::Plain, "Pause", Command::Pause)
+            } else {
+                (Kind::Accent, "Start monitoring", Command::Start)
+            };
+            if button(ui, kind, name).clicked() {
+                wish = Some(cmd);
+            }
+            if button(ui, Kind::Plain, "Check now").clicked() {
+                wish = Some(Command::CheckNow);
+            }
+        });
+    });
+    wish
+}
+
+fn hero(ui: &mut Ui, s: &State, wishes: &mut Wishes) {
+    let intel = s.intel.as_ref();
     card(ui, |ui| {
         ui.horizontal(|ui| {
+            let room = ui.available_width() - VERDICT - 16.0;
             ui.vertical(|ui| {
-                caption(ui, "Current public IP");
-                ui.add_space(2.0);
+                ui.set_width(room);
+                ui.spacing_mut().item_spacing.y = 2.0;
+                let words = |ui: &mut Ui, text: &str| {
+                    ui.label(RichText::new(text).size(22.0).color(DIM));
+                };
                 ui.horizontal(|ui| match s.current {
                     Some(ip) => {
-                        ui.label(
-                            RichText::new(ip.to_string()).font(FontId::monospace(34.0)).color(Color32::WHITE),
-                        );
-                        if ghost_button(ui, "Copy").on_hover_text("Copy to clipboard").clicked() {
-                            *copy = Some(ip.to_string());
+                        ui.label(RichText::new(ip.to_string()).font(bold(36.0)));
+                        let copy = widgets::symbol_button(ui, Glyph::Copy, 34.0, "Copy the address");
+                        if copy.on_hover_text("Copy").clicked() {
+                            wishes.copy = Some(ip.to_string());
                         }
                     }
-                    None if s.checking || s.running => {
-                        ui.spinner();
-                        ui.label(RichText::new("Looking up your address…").size(20.0).color(MUTED));
+                    None if s.offline => words(ui, "No network: waiting for a connection"),
+                    None if s.checking || s.running => words(ui, "Looking up your address…"),
+                    None => words(ui, "Not checked yet"),
+                });
+                ui.spacing_mut().interact_size.y = 20.0;
+                ui.horizontal(|ui| {
+                    if let Some(place) = intel.and_then(IpIntel::place) {
+                        ui.label(place);
                     }
-                    None => {
-                        ui.label(RichText::new("Not checked yet").size(26.0).color(MUTED));
+                    if let Some(network) = intel.and_then(IpIntel::network) {
+                        one_line(ui, RichText::new(network).color(DIM));
                     }
                 });
-                if let Some(intel) = &s.intel {
-                    ui.horizontal_wrapped(|ui| {
-                        if let Some(cc) = &intel.country_code {
-                            chip(ui, cc, CYAN);
-                        }
-                        if let Some(place) = intel.place() {
-                            ui.label(RichText::new(place).color(TEXT));
-                        }
-                        if let Some(net) = intel.network() {
-                            ui.label(RichText::new(format!("· {net}")).color(MUTED));
-                        }
-                    });
-                }
                 if let Some(at) = s.last_change {
-                    ui.label(
-                        RichText::new(format!("Held since {} ({})", at.format("%b %e, %H:%M"), ago(at)))
-                            .size(12.5)
-                            .color(FAINT),
-                    );
+                    ui.label(small(format!("Yours since {}, {}", at.format("%b %-d, %H:%M"), ago(at)), DIM));
                 }
             });
-
-            ui.with_layout(Layout::right_to_left(egui::Align::Center), |ui| {
-                risk_badge(ui, s.intel.as_ref());
-            });
+            ui.with_layout(Layout::right_to_left(egui::Align::Center), |ui| verdict(ui, intel));
         });
-    });
-}
+        widgets::separator(ui);
 
-fn risk_badge(ui: &mut Ui, intel: Option<&IpIntel>) {
-    let risk = intel.map(IpIntel::risk).unwrap_or(Risk::Unknown);
-    let (title, sub, color, icon) = match risk {
-        Risk::Clean => ("Clean", "No proxy, Tor or abuse signals", GREEN, Glyph::Check),
-        Risk::Masked => ("Masked", "VPN, proxy, Tor or data-center address", INDIGO, Glyph::Shield),
-        Risk::Threat => ("Flagged", "Listed on an attack/abuse blocklist", RED, Glyph::Alert),
-        Risk::Unknown => ("Unknown", "No intelligence yet", FAINT, Glyph::Question),
-    };
-    egui::Frame::new()
-        .fill(theme::tint(color, 0.10))
-        .stroke(egui::Stroke::new(1.0, theme::tint(color, 0.40)))
-        .corner_radius(theme::RADIUS)
-        .inner_margin(egui::Margin::symmetric(16, 12))
-        .show(ui, |ui| {
-            // Compact: in the hero's right-to-left layout it would otherwise fill the whole row.
-            ui.set_min_width(190.0);
-            ui.set_max_width(320.0);
-            ui.horizontal(|ui| {
-                widgets::glyph(ui, icon, color, 34.0);
-                ui.vertical(|ui| {
-                    ui.spacing_mut().item_spacing.y = 1.0;
-                    ui.label(RichText::new(title).font(FontId::new(18.0, theme::strong())).color(color));
-                    ui.label(RichText::new(sub).size(11.5).color(MUTED));
-                });
-            });
-        });
-}
-
-fn stats_row(ui: &mut Ui, s: &State) {
-    let entries = s.history.entries();
-    let today = Local::now().date_naive();
-    let changes_today = entries.iter().filter(|e| e.at.date_naive() == today && e.previous.is_some()).count();
-
-    let next = match (s.running, s.checking, s.next_check) {
-        (_, true, _) => "checking now".to_string(),
-        (true, false, Some(at)) => {
-            format!("next in {}", short_duration(at.saturating_duration_since(Instant::now())))
-        }
-        (true, false, None) => "starting…".to_string(),
-        (false, ..) => "monitoring paused".to_string(),
-    };
-
-    ui.columns(3, |cols| {
-        let (prev, prev_sub) = match s.previous {
-            Some(p) => (
-                p.to_string(),
-                entries.last().map(|e| format!("until {}", e.at.format("%b %e, %H:%M"))).unwrap_or_default(),
-            ),
-            None => ("—".to_string(), "no change recorded yet".to_string()),
-        };
-        stat(&mut cols[0], "Previous IP", &prev, &prev_sub, s.previous.is_some());
-        let last = s.last_check.map(|t| t.format("%H:%M:%S").to_string()).unwrap_or_else(|| "—".into());
-        stat(&mut cols[1], "Last check", &last, &next, false);
+        let entries = s.history.entries();
+        let today = Local::now().date_naive();
         let total = entries.iter().filter(|e| e.previous.is_some()).count();
-        stat(
-            &mut cols[2],
-            "Changes",
-            &total.to_string(),
-            &format!(
-                "{changes_today} today · {}",
-                plural(s.checks, "check this session", "checks this session")
-            ),
-            false,
-        );
+        let changes_today =
+            entries.iter().filter(|e| e.at.date_naive() == today && e.previous.is_some()).count();
+        let until = s.previous.and(entries.last()).map(|e| format!("until {}", e.at.format("%b %-d, %H:%M")));
+        let or_none = |v: Option<String>| v.unwrap_or_else(|| "–".into());
+        ui.columns(3, |cols| {
+            let previous = or_none(s.previous.map(|p| p.to_string()));
+            fact(&mut cols[0], "Previous address", &previous, &until.unwrap_or_default());
+            let last = or_none(s.last_check.map(|t| t.format("%H:%M:%S").to_string()));
+            fact(&mut cols[1], "Last check", &last, &plural(s.checks, "check", "checks"));
+            fact(&mut cols[2], "Changes", &total.to_string(), &format!("{changes_today} today"));
+        });
     });
+}
+
+/// How wide the verdict about an address is.
+const VERDICT: f32 = 232.0;
+
+fn verdict(ui: &mut Ui, intel: Option<&IpIntel>) {
+    let risk = intel.map(IpIntel::risk).unwrap_or(Risk::Unknown);
+    let (title, words, color, symbol) = match risk {
+        Risk::Clean => ("Clean", "No proxy, Tor or abuse signals", GOOD, Glyph::Check),
+        Risk::Masked => ("Masked", "VPN, proxy, Tor or data center", MASKED, Glyph::Shield),
+        Risk::Threat => ("Flagged", "On a list of attackers or abusers", BAD, Glyph::Alert),
+        Risk::Unknown => ("Unknown", "Nothing known about it yet", DIM, Glyph::Question),
+    };
+    let (rect, _) = ui.allocate_exact_size(egui::vec2(VERDICT, 64.0), egui::Sense::hover());
+    let p = ui.painter();
+    p.rect_filled(rect, theme::R_BUTTON, theme::tint(color, 0.1));
+    widgets::glyph(p, symbol, rect.left_center() + egui::vec2(28.0, 0.0), 22.0, color);
+    let left = rect.left_center() + egui::vec2(52.0, 0.0);
+    let align = egui::Align2::LEFT_CENTER;
+    p.text(left - egui::vec2(0.0, 11.0), align, title, bold(16.0), color);
+    p.text(left + egui::vec2(0.0, 10.0), align, words, FontId::proportional(12.0), TEXT);
 }
 
 fn signals_card(ui: &mut Ui, intel: Option<&IpIntel>, have_ip: bool) {
+    let get = |f: fn(&IpIntel) -> Option<bool>| intel.and_then(f);
     card(ui, |ui| {
-        section_title(ui, "Anonymity & threat signals");
-        ui.add_space(4.0);
-        let get = |f: fn(&IpIntel) -> Option<bool>| intel.and_then(f);
-        // Rows only as tall as their pills, so this card and the details below it fit a maximized window.
-        ui.spacing_mut().interact_size.y = 22.0;
-        egui::Grid::new("signals").num_columns(2).spacing([12.0, 3.0]).striped(false).show(ui, |ui| {
-            signal_row(ui, "Anonymous", "Tor or proxy/VPN detected", get(IpIntel::anonymous), INDIGO);
-            signal_row(ui, "Threat", "Listed as attacker or abuser", get(IpIntel::threat), RED);
-        });
-        ui.separator();
-        egui::Grid::new("signal-details").num_columns(2).spacing([12.0, 3.0]).show(ui, |ui| {
-            signal_row(ui, "Proxy / VPN", "ip-api.com proxy, VPN or Tor detection", get(|i| i.proxy), INDIGO);
-            signal_row(ui, "Tor exit node", "Tor Project bulk exit list", get(|i| i.tor), INDIGO);
-            signal_row(ui, "Data center", "Hosting / cloud provider range", get(|i| i.hosting), INDIGO);
-            signal_row(ui, "Mobile network", "Cellular carrier", get(|i| i.mobile), CYAN);
-            signal_row(
-                ui,
-                "Known attacker",
-                "blocklist.de — attacks reported in the last 48 h",
-                get(|i| i.attacker),
-                RED,
-            );
-            signal_row(
-                ui,
-                "Known abuser",
-                "FireHOL level 1 (Spamhaus DROP, DShield, Feodo…)",
-                get(|i| i.abuser),
-                RED,
-            );
-        });
-        if intel.is_none() && have_ip {
-            ui.add_space(6.0);
-            ui.label(
-                RichText::new("Intelligence lookups are disabled or still loading.").size(12.0).color(FAINT),
-            );
-        }
+        let off = intel.is_none() && have_ip;
+        heading(ui, if off { "Signals: turned off or still loading" } else { "Signals" });
+        ui.spacing_mut().item_spacing.y = 0.0;
+        signal(ui, "Anonymous", "Tor, a proxy or a VPN", get(IpIntel::anonymous), MASKED);
+        signal(ui, "Threat", "On a list of attackers or abusers", get(IpIntel::threat), BAD);
+        signal(ui, "Proxy or VPN", "Detected by ip-api.com", get(|i| i.proxy), MASKED);
+        signal(ui, "Tor exit node", "In the Tor Project's exit list", get(|i| i.tor), MASKED);
+        signal(ui, "Data center", "Belongs to a hosting or cloud provider", get(|i| i.hosting), MASKED);
+        signal(ui, "Mobile network", "Belongs to a mobile carrier", get(|i| i.mobile), TEXT);
+        let hint = "blocklist.de: attacks reported in the last 48 hours";
+        signal(ui, "Known attacker", hint, get(|i| i.attacker), BAD);
+        let hint = "FireHOL level 1 (Spamhaus DROP, DShield, Feodo…)";
+        signal(ui, "Known abuser", hint, get(|i| i.abuser), BAD);
     });
 }
 
 fn details_card(ui: &mut Ui, intel: Option<&IpIntel>) {
+    let i = intel.cloned().unwrap_or_default();
+    let coords = match (i.latitude, i.longitude) {
+        (Some(lat), Some(lon)) => Some(format!("{lat:.4}, {lon:.4}")),
+        _ => None,
+    };
     card(ui, |ui| {
-        section_title(ui, "Network details");
-        ui.add_space(4.0);
-        let i = intel.cloned().unwrap_or_default();
-        let coords = match (i.latitude, i.longitude) {
-            (Some(lat), Some(lon)) => Some(format!("{lat:.4}, {lon:.4}")),
-            _ => None,
-        };
-        // Plain text rows don't need button-height rows; keep the card short enough to fit maximized.
-        ui.spacing_mut().interact_size.y = 22.0;
-        let place = i.place();
-        let rows: [(&str, Option<&str>); 8] = [
-            ("Location", place.as_deref()),
-            ("ISP", i.isp.as_deref()),
-            ("Organization", i.org.as_deref()),
-            ("ASN", i.asn.as_deref()),
-            ("Reverse DNS", i.reverse_dns.as_deref()),
-            ("Time zone", i.timezone.as_deref()),
-            ("Coordinates", coords.as_deref()),
-            ("Source", (!i.source.is_empty()).then_some(i.source.as_str())),
-        ];
-        if ui.available_width() > 560.0 {
-            // Two label/value pairs per row: half the height, so the dashboard fits a maximized window.
-            ui.columns(2, |cols| {
-                for (c, half) in rows.chunks(4).enumerate() {
-                    egui::Grid::new(("details", c)).num_columns(2).spacing([16.0, 5.0]).show(
-                        &mut cols[c],
-                        |ui| {
-                            for (k, v) in half {
-                                kv_row(ui, k, *v);
-                            }
-                        },
-                    );
-                }
-            });
-        } else {
-            egui::Grid::new("details").num_columns(2).spacing([16.0, 5.0]).show(ui, |ui| {
-                for (k, v) in &rows {
-                    kv_row(ui, k, *v);
-                }
+        heading(ui, "Network");
+        ui.spacing_mut().item_spacing.y = 0.0;
+        detail(ui, "Location", i.place().as_deref());
+        detail(ui, "Provider", i.isp.as_deref());
+        detail(ui, "Organization", i.org.as_deref());
+        detail(ui, "ASN", i.asn.as_deref());
+        detail(ui, "Reverse DNS", i.reverse_dns.as_deref());
+        detail(ui, "Time zone", i.timezone.as_deref());
+        detail(ui, "Coordinates", coords.as_deref());
+        detail(ui, "Source", (!i.source.is_empty()).then_some(i.source.as_str()));
+    });
+}
+
+/// As many of the latest changes as there is room for below the rest.
+fn latest_card(ui: &mut Ui, s: &State, wishes: &mut Wishes) {
+    let entries = s.history.entries();
+    let room = ui.available_height() - 48.0;
+    let fit = (room / ROW).max(0.0) as usize;
+    if fit == 0 {
+        return;
+    }
+    let area = ui.available_rect_before_wrap();
+    ui.painter().rect_filled(area, theme::R_CARD, theme::SURFACE);
+    ui.scope_builder(egui::UiBuilder::new().max_rect(area.shrink2(egui::vec2(8.0, 5.0))), |ui| {
+        ui.spacing_mut().item_spacing.y = 0.0;
+        ui.horizontal(|ui| {
+            ui.add_space(8.0);
+            heading(ui, "Latest changes");
+            if entries.len() > fit {
+                ui.with_layout(Layout::right_to_left(egui::Align::Center), |ui| {
+                    wishes.show_all = button(ui, Kind::Plain, "Show all").clicked();
+                });
+            }
+        });
+        for (i, entry) in entries.iter().rev().take(fit).enumerate() {
+            history_row(ui, entry, i == 0, &mut wishes.copy);
+        }
+        if entries.is_empty() {
+            ui.horizontal(|ui| {
+                ui.add_space(8.0);
+                ui.label(small("Every change of your address will appear here.", DIM));
             });
         }
     });
 }
 
-fn history_card(
-    ui: &mut Ui,
-    s: &State,
-    list_h: f32,
-    open_folder: &mut bool,
-    ask_clear: &mut bool,
-    copy: &mut Option<String>,
-) {
-    card(ui, |ui| {
-        ui.horizontal(|ui| {
-            section_title(ui, "Change history");
-            ui.with_layout(Layout::right_to_left(egui::Align::Center), |ui| {
-                if ghost_button(ui, "Clear").on_hover_text("Clear history").clicked() {
-                    *ask_clear = true;
-                }
-                if ghost_button(ui, "Folder").on_hover_text("Open the log folder").clicked() {
-                    *open_folder = true;
-                }
-            });
-        });
-        ui.add_space(6.0);
+/// The bottom line: a problem if there is one, else where the address came from.
+fn status_line(ui: &mut Ui, s: &State) {
+    if let Some(e) = &s.last_error {
+        one_line(ui, small(e, BAD));
+    } else if let Some(w) = s.warnings.first() {
+        one_line(ui, small(w, WARN)).on_hover_text(s.warnings.join("\n"));
+    } else {
+        ui.label(small(s.provider.map(|p| format!("Address from {p}")).unwrap_or_default(), DIM));
+    }
+}
 
-        let entries = s.history.entries();
-        if entries.is_empty() {
-            ui.add_space(20.0);
-            ui.vertical_centered(|ui| {
-                ui.label(RichText::new("🛰").size(28.0).color(FAINT));
-                ui.label(RichText::new("Every address change will appear here.").color(MUTED));
-            });
-            ui.add_space(20.0);
-            return;
-        }
-
-        ScrollArea::vertical().id_salt("history").max_height(list_h).auto_shrink([false, true]).show(
-            ui,
-            |ui| {
-                for (idx, entry) in entries.iter().rev().enumerate() {
-                    history_row(ui, entry, idx == 0, copy);
-                }
-            },
-        );
-    });
+/// The columns of a line of the history: address, time, place, provider, signals.
+fn cells(row: egui::Rect) -> [Option<egui::Rect>; 5] {
+    let row = row.shrink2(egui::vec2(8.0, 0.0));
+    let wide = row.width() > 740.0;
+    let (address, time, signals, gap) = (135.0, 150.0, 165.0, 10.0);
+    let shared = row.width() - address - time - signals - gap * if wide { 4.0 } else { 3.0 };
+    let place = if wide { shared / 2.0 } else { shared };
+    let mut x = row.left();
+    [Some(address), Some(time), Some(place), wide.then_some(place), Some(signals)].map(|width| {
+        width.map(|width| {
+            let cell = egui::Rect::from_x_y_ranges(x..=x + width, row.y_range());
+            x += width + gap;
+            cell
+        })
+    })
 }
 
 fn history_row(ui: &mut Ui, e: &Entry, latest: bool, copy: &mut Option<String>) {
-    let accent = if latest { CYAN } else { theme::BORDER };
-    let resp = egui::Frame::new()
-        .fill(if latest { theme::tint(CYAN, 0.06) } else { Color32::TRANSPARENT })
-        .corner_radius(theme::RADIUS)
-        .inner_margin(egui::Margin::symmetric(10, 8))
-        .show(ui, |ui| {
-            ui.set_width(ui.available_width());
-            ui.horizontal(|ui| {
-                let (rect, _) = ui.allocate_exact_size(egui::vec2(10.0, 36.0), egui::Sense::hover());
-                ui.painter().circle_filled(egui::pos2(rect.center().x, rect.top() + 9.0), 4.5, accent);
-                if !latest {
-                    ui.painter().circle_stroke(
-                        egui::pos2(rect.center().x, rect.top() + 9.0),
-                        4.5,
-                        (1.0, FAINT),
-                    );
-                }
-                ui.vertical(|ui| {
-                    ui.spacing_mut().item_spacing.y = 2.0;
-                    ui.horizontal(|ui| {
-                        ui.label(RichText::new(e.ip.to_string()).font(FontId::monospace(15.0)).color(TEXT));
-                        if e.previous.is_none() {
-                            chip(ui, "first seen", FAINT);
-                        }
-                        if let Some(intel) = &e.intel {
-                            for flag in intel.flag_labels() {
-                                let color = if matches!(flag, "attacker" | "abuser") { RED } else { INDIGO };
-                                chip(ui, flag, color);
-                            }
-                        }
-                    });
-                    let mut sub = e.at.format("%a %b %e %Y, %H:%M:%S").to_string();
-                    if let Some(place) = e.intel.as_ref().and_then(IpIntel::place) {
-                        sub.push_str(&format!("  ·  {place}"));
-                    }
-                    ui.add(egui::Label::new(RichText::new(sub).size(12.0).color(MUTED)).truncate());
-                });
-            });
-        })
-        .response;
-    let resp = resp.interact(egui::Sense::click());
+    let (rect, resp) = ui.allocate_exact_size(egui::vec2(ui.available_width(), ROW), egui::Sense::click());
+    if resp.hovered() {
+        ui.painter().rect_filled(rect, theme::R_ROW, theme::tint(theme::RAISED, 0.6));
+    }
+    let intel = e.intel.as_ref();
+    let mut put = |cell: Option<egui::Rect>, add: &mut dyn FnMut(&mut Ui)| {
+        if let Some(cell) = cell {
+            let layout = Layout::left_to_right(egui::Align::Center);
+            add(&mut ui.new_child(egui::UiBuilder::new().max_rect(cell).layout(layout)));
+        }
+    };
+    let text = |words: String, color: Color32| {
+        move |ui: &mut Ui| {
+            one_line(ui, RichText::new(words.clone()).size(13.0).color(color));
+        }
+    };
+    let [address, time, place, provider, signals] = cells(rect);
+    put(address, &mut |ui| {
+        let (dot, _) = ui.allocate_exact_size(egui::vec2(7.0, 7.0), egui::Sense::hover());
+        ui.painter().circle_filled(dot.center(), 3.5, if latest { ACCENT } else { theme::RAISED });
+        ui.label(RichText::new(e.ip.to_string()).font(bold(13.0)));
+    });
+    put(time, &mut text(e.at.format("%b %-d %Y, %H:%M:%S").to_string(), DIM));
+    put(place, &mut text(intel.and_then(IpIntel::place).unwrap_or_default(), TEXT));
+    put(provider, &mut text(intel.and_then(|i| i.isp.clone()).unwrap_or_default(), DIM));
+    put(signals, &mut |ui| {
+        ui.spacing_mut().item_spacing.x = 5.0;
+        if e.previous.is_none() {
+            tag(ui, "first seen", DIM);
+        }
+        for flag in intel.map(|i| i.flag_labels()).unwrap_or_default() {
+            tag(ui, flag, if matches!(flag, "attacker" | "abuser") { BAD } else { MASKED });
+        }
+    });
     if resp.double_clicked() {
         *copy = Some(e.ip.to_string());
     }
@@ -896,22 +911,6 @@ fn history_row(ui: &mut Ui, e: &Entry, latest: bool, copy: &mut Option<String>) 
 
 // ---------------------------------------------------------------------------
 // Helpers
-
-/// One settings row: label and hint on the left, the control lined up on the right edge.
-fn setting_row(ui: &mut Ui, label: &str, hint: &str, control: impl FnOnce(&mut Ui)) {
-    ui.horizontal(|ui| {
-        ui.set_min_height(48.0);
-        ui.vertical(|ui| {
-            ui.spacing_mut().item_spacing.y = 2.0;
-            ui.add_space(6.0);
-            ui.label(RichText::new(label).color(TEXT));
-            if !hint.is_empty() {
-                ui.label(RichText::new(hint).size(12.0).color(MUTED));
-            }
-        });
-        ui.with_layout(Layout::right_to_left(egui::Align::Center), control);
-    });
-}
 
 fn plural(n: u64, one: &str, many: &str) -> String {
     format!("{n} {}", if n == 1 { one } else { many })

@@ -48,6 +48,7 @@ Why `--once` prints the bare address first: scripts can take the first line (`ip
 |---|---|
 | `IPTRAIL_DATA_DIR` | Use this folder for every file (tests, a second profile) |
 | `IPTRAIL_PORTABLE` | Same as `--portable` |
+| `IPTRAIL_THEME` | Debug builds of the Windows window: `light` or `dark`, whatever Windows is set to |
 | `IPTRAIL_TRACE_RENDER=1` | Debug builds of the Windows window: print every redraw (the window must only redraw on changes) |
 
 ## Files

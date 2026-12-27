@@ -53,8 +53,8 @@ download.
 | blocklist.de | `https://lists.blocklist.de/lists/all.txt` | 6 h | ~350 KB |
 | FireHOL level 1 | `https://raw.githubusercontent.com/firehol/blocklist-ipsets/master/firehol_level1.netset` | 12 h | ~75 KB |
 
-If a refresh fails, the previous copy keeps being used and a warning appears in
-the footer. Matching happens locally — the feeds never learn your address.
+If a refresh fails, the previous copy keeps being used and a warning appears at
+the bottom of the overview. Matching happens locally — the feeds never learn your address.
 
 ## Limits worth knowing
 

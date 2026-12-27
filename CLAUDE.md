@@ -35,8 +35,8 @@ the same on Windows and Linux.
   `IpIntel`, `Risk`), `feeds` (Tor / blocklist.de / FireHOL, cached on disk)
 - `src/history.rs` — `history.jsonl` + human-readable `ip-changes.log`
 - `src/config.rs` — `Settings` (serde, `#[serde(default)]`) and `Paths`
-- `src/gui/` — **Windows** window in GPUI 0.2.2 (`app.rs`, `input.rs`, `theme.rs`, `widgets.rs`),
-  native title bar. `cfg(windows)`; falls back to `src/ui/` if it can't open, `--legacy-ui` forces it.
+- `src/gui/` — **Windows** window in GPUI 0.2.2 (`app.rs` side bar, title strip, dialogs, tray;
+  `pages.rs`; `glow.rs`; `input.rs`; `theme.rs`; `widgets.rs`). It draws its own title bar (`WindowControlArea`). `cfg(windows)`; falls back to `src/ui/` if it can't open, `--legacy-ui` forces it.
   A change to what the window shows goes into both UIs.
 - `src/ui/` — eframe/egui 0.37 app (Linux, `--legacy-ui`): `mod.rs`, `theme.rs`, `widgets.rs`,
   `tray.rs` (Windows only, shared by both UIs: it calls a wake callback)
@@ -44,6 +44,11 @@ the same on Windows and Linux.
 - `docs/` — architecture, API reference, data sources, development, releasing
 
 ## Conventions & gotchas
+
+- **The look is that of Fast Apps** (`../fast-apps`, `crates/common/src/theme.rs` and `page.rs`): same colours, 196 px side
+  bar, 12 px cards and 10 px buttons without borders, Segoe UI, plain wording. Take new pieces from there.
+- GPUI: `.truncate()` only cuts text off in a flexible box, use `one_line` in `pages.rs`; a shadow with blur 0 isn't
+  drawn; pages with text that wraps need a width in pixels.
 
 - **egui 0.37 API**: `eframe::App` has `ui(&mut self, ui, frame)` and
   `logic(&mut self, ctx, frame)`. `logic` also runs while the window is hidden,
@@ -67,7 +72,7 @@ the same on Windows and Linux.
 
 - `src/install/` — `mod.rs` (install folder, marker `.iptrail-install`, data root,
   Windows/Inno + Linux self-install, download/verify/apply), `update.rs` (GitHub releases +
-  checksums), `gui.rs` (install prompt, footer update button).
+  checksums), `gui.rs` (install prompt, update button).
 - **Everything the app writes lives in the install folder** (`Paths::discover` → `install::data_root`):
   settings, history, log, cache, downloaded update. Never the OS config/data/cache folders or the temp folder.
 - Windows: `installer/iptrail.iss` (asks for the folder once, `/UPDATE /DIR=` reuses it; installs
@@ -78,7 +83,7 @@ the same on Windows and Linux.
   (drop the `--target=` flag the cc crate adds), then `cargo clippy --target x86_64-unknown-linux-gnu --all-targets`.
 - Network: don't add requests on a timer. Use the route probe and the adaptive interval in `monitor.rs`;
   cache what can be cached (`intel_cache`, conditional feed refresh).
-- GPUI views redraw only on `cx.notify()`: no per-frame timers; `IPTRAIL_TRACE_RENDER=1` (debug builds)
+- GPUI views redraw only on `cx.notify()`: no per-frame timers (`glow.rs` asks for frames only until it has settled); `IPTRAIL_TRACE_RENDER=1` (debug builds)
   prints every redraw.
 
 ## Versioning & releases

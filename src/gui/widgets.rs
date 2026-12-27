@@ -1,57 +1,36 @@
-//! Building blocks shared by the pages: icons, buttons, switches, chips, cards and tooltips, in the
-//! design language Akulav's apps share (16 px cards, 10 px controls, a visible focus ring).
+//! The pieces the pages are made of, in the look of Fast Apps: flat cards without a border, buttons
+//! that get a little lighter under the mouse, a switch the whole card answers for.
 
 use gpui::{
     div, point, prelude::*, px, AnyView, App, BoxShadow, Context, Div, ElementId, FontWeight, Hsla,
     IntoElement, SharedString, Stateful, Window,
 };
 
-use super::theme::{alpha, Theme, R_LG, R_SM};
+use super::theme::{alpha, mix, Theme, FONT, FONT_SYMBOLS, R_BUTTON, R_CARD, R_ROW};
 
-/// Phosphor icon code points (regular weight; the font is `assets/fonts/Phosphor.ttf`, MIT).
-#[allow(dead_code)]
-pub mod ph {
-    pub const ARROW_CIRCLE_UP: &str = "\u{E030}";
-    pub const ARROW_CLOCKWISE: &str = "\u{E036}";
-    pub const BROADCAST: &str = "\u{E0F2}";
-    pub const BUILDINGS: &str = "\u{E102}";
-    pub const CHECK_CIRCLE: &str = "\u{E184}";
-    pub const CLOCK: &str = "\u{E19A}";
-    pub const COPY: &str = "\u{E1CA}";
-    pub const DETECTIVE: &str = "\u{E83E}";
-    pub const DEVICE_MOBILE: &str = "\u{E1E0}";
-    pub const DOWNLOAD_SIMPLE: &str = "\u{E20C}";
-    pub const FILE_TEXT: &str = "\u{E23A}";
-    pub const FOLDER_OPEN: &str = "\u{E256}";
-    pub const GEAR_SIX: &str = "\u{E272}";
-    pub const GITHUB_LOGO: &str = "\u{E576}";
-    pub const GLOBE: &str = "\u{E28C}";
-    pub const HARD_DRIVES: &str = "\u{E2A0}";
-    pub const INFO: &str = "\u{E2CE}";
-    pub const KEYBOARD: &str = "\u{E2D8}";
-    pub const LIST: &str = "\u{E2F0}";
-    pub const MAP_PIN: &str = "\u{E316}";
-    pub const MINUS: &str = "\u{E32A}";
-    pub const PAUSE: &str = "\u{E39E}";
-    pub const PLAY: &str = "\u{E3D0}";
-    pub const PLUS: &str = "\u{E3D4}";
-    pub const PULSE: &str = "\u{E000}";
-    pub const QUESTION: &str = "\u{E3E8}";
-    pub const SHIELD_CHECK: &str = "\u{E40C}";
-    pub const SHIELD_WARNING: &str = "\u{E412}";
-    pub const SIDEBAR: &str = "\u{EAB6}";
-    pub const SKULL: &str = "\u{E916}";
-    pub const SLIDERS: &str = "\u{E434}";
-    pub const TIMER: &str = "\u{E492}";
-    pub const TRASH: &str = "\u{E4A6}";
-    pub const WARNING_CIRCLE: &str = "\u{E4E2}";
-    pub const WIFI: &str = "\u{E4EA}";
-    pub const X: &str = "\u{E4F6}";
+/// Symbols of Segoe MDL2 Assets, which every Windows 10 and 11 has.
+pub mod sym {
+    pub const ADD: &str = "\u{E710}";
+    pub const COPY: &str = "\u{E8C8}";
+    pub const GLOBE: &str = "\u{E774}";
+    pub const HEART: &str = "\u{EB52}";
+    pub const HIDDEN: &str = "\u{ED1A}";
+    pub const HISTORY: &str = "\u{E81C}";
+    pub const REMOVE: &str = "\u{E738}";
+    pub const SETTINGS: &str = "\u{E713}";
+    pub const SHIELD: &str = "\u{EA18}";
+    pub const UNKNOWN: &str = "\u{E9CE}";
+    pub const WARNING: &str = "\u{E7BA}";
+    // the window's own buttons
+    pub const MINIMIZE: &str = "\u{E921}";
+    pub const MAXIMIZE: &str = "\u{E922}";
+    pub const RESTORE: &str = "\u{E923}";
+    pub const CLOSE: &str = "\u{E8BB}";
 }
 
-pub fn icon(glyph: &'static str, size: f32, color: Hsla) -> Div {
+pub fn symbol(glyph: &'static str, size: f32, color: Hsla) -> Div {
     div()
-        .font_family(super::theme::FONT_ICONS)
+        .font_family(FONT_SYMBOLS)
         .text_size(px(size))
         .line_height(px(size))
         .text_color(color)
@@ -59,195 +38,184 @@ pub fn icon(glyph: &'static str, size: f32, color: Hsla) -> Div {
         .child(glyph)
 }
 
-/// The focus ring: an accent outline drawn outside the control.
+/// Around what has the focus, once Tab was used.
 pub fn ring(t: &Theme) -> Vec<BoxShadow> {
+    if !t.keys {
+        return Vec::new();
+    }
     vec![BoxShadow {
-        color: alpha(t.accent, 0.55),
+        color: t.dim,
         offset: point(px(0.), px(0.)),
-        blur_radius: px(0.),
+        blur_radius: px(1.), // with 0 nothing is drawn
         spread_radius: px(2.),
     }]
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Kind {
-    Primary,
-    Ghost,
+    Accent,
+    Plain,
     Danger,
-    Subtle,
 }
 
 pub fn button(
     id: impl Into<ElementId>,
     t: &Theme,
     kind: Kind,
-    glyph: &'static str,
     label: impl Into<SharedString>,
 ) -> Stateful<Div> {
-    let label: SharedString = label.into();
-    let (bg, hover, fg, border) = match kind {
-        Kind::Primary => (t.accent, t.accent_hover, t.on_accent, t.accent),
-        Kind::Ghost => (t.surface_2, t.surface_3, t.text, t.border_strong),
-        Kind::Danger => (t.bad_soft, alpha(t.bad, 0.25), t.bad, alpha(t.bad, 0.4)),
-        Kind::Subtle => (alpha(t.surface_2, 0.0), t.surface_2, t.text_2, alpha(t.border, 0.0)),
+    let (bg, ink) = match kind {
+        Kind::Accent => (t.accent, t.on_accent),
+        Kind::Plain => (t.raised, t.text),
+        Kind::Danger => (t.bad, t.surface),
     };
-    let t2 = *t;
+    let hover = mix(bg, ink, 0.09);
+    let ring = ring(t);
     div()
         .id(id)
+        .tab_index(0)
         .flex()
         .flex_none()
         .items_center()
         .justify_center()
-        .gap(px(8.))
         .h(px(34.))
-        .px(px(14.))
-        .rounded(px(R_SM))
+        .px(px(18.))
+        .rounded(px(R_BUTTON))
         .bg(bg)
-        .border_1()
-        .border_color(border)
-        .text_color(fg)
-        .text_size(px(13.5))
+        .text_color(ink)
+        .text_size(px(13.))
         .font_weight(FontWeight::SEMIBOLD)
-        .cursor_pointer()
         .hover(move |s| s.bg(hover))
-        .focus(move |s| s.shadow(ring(&t2)))
-        .when(!glyph.is_empty(), |d| d.child(icon(glyph, 16., fg)))
-        .when(!label.is_empty(), |d| d.child(label))
+        .focus(move |s| s.shadow(ring))
+        .child(label.into())
 }
 
-pub fn icon_button(
+/// A symbol that can be pressed, without a box until the mouse is on it.
+pub fn symbol_button(
     id: impl Into<ElementId>,
     t: &Theme,
     glyph: &'static str,
     size: f32,
     tip: &'static str,
 ) -> Stateful<Div> {
-    let hover = t.surface_3;
+    let hover = t.raised;
+    let ring = ring(t);
     div()
         .id(id)
+        .tab_index(0)
         .flex()
         .flex_none()
         .items_center()
         .justify_center()
         .size(px(size))
-        .rounded(px(R_SM))
-        .cursor_pointer()
+        .rounded(px(R_BUTTON))
         .hover(move |s| s.bg(hover))
-        .child(icon(glyph, (size * 0.5).max(14.), t.text_2))
-        .when(!tip.is_empty(), |d| d.tooltip(tooltip(tip)))
+        .focus(move |s| s.shadow(ring))
+        .child(symbol(glyph, (size * 0.42).round(), t.dim))
+        .tooltip(tooltip(tip))
 }
 
-pub fn switch(
-    id: impl Into<ElementId>,
-    t: &Theme,
-    on: bool,
-    on_toggle: impl Fn(bool, &mut Window, &mut App) + 'static,
-) -> Stateful<Div> {
-    let t2 = *t;
-    div()
-        .id(id)
-        .flex_none()
-        .w(px(40.))
-        .h(px(22.))
-        .rounded_full()
-        .border_1()
-        .border_color(if on { t.accent } else { t.border_strong })
-        .bg(if on { t.accent } else { t.surface_3 })
-        .p(px(2.))
-        .flex()
-        .when(on, |d| d.justify_end())
-        .child(div().size(px(16.)).rounded_full().bg(if on { t.on_accent } else { t.text_2 }))
-        .cursor_pointer()
-        .focus(move |s| s.shadow(ring(&t2)))
-        .on_click(move |_, w, cx| on_toggle(!on, w, cx))
-}
-
-pub fn chip(_t: &Theme, glyph: &'static str, text: impl Into<SharedString>, color: Hsla) -> Div {
+/// A small word with a tint behind it, for lists.
+pub fn tag(text: impl Into<SharedString>, color: Hsla) -> Div {
     div()
         .flex()
         .flex_none()
         .items_center()
-        .gap(px(6.))
-        .h(px(24.))
-        .px(px(9.))
-        .rounded_full()
-        .bg(alpha(color, 0.12))
-        .border_1()
-        .border_color(alpha(color, 0.3))
+        .h(px(20.))
+        .px(px(7.))
+        .rounded(px(R_ROW))
+        .bg(alpha(color, 0.13))
         .text_size(px(12.))
         .text_color(color)
-        .when(!glyph.is_empty(), |d| d.child(icon(glyph, 13., color)))
         .child(text.into())
 }
 
-/// A card: surface, hairline border, 16 px corners.
 pub fn card(t: &Theme) -> Div {
-    div()
-        .flex()
-        .flex_col()
-        .gap(px(10.))
-        .p(px(18.))
-        .rounded(px(R_LG))
-        .bg(t.surface)
-        .border_1()
-        .border_color(t.border)
-        .shadow_sm()
+    div().flex().flex_col().px(px(16.)).py(px(13.)).rounded(px(R_CARD)).bg(t.surface)
 }
 
-pub fn card_title(t: &Theme, glyph: &'static str, title: &'static str) -> Div {
+pub fn heading(t: &Theme, title: impl Into<SharedString>) -> Div {
     div()
-        .flex()
-        .items_center()
-        .gap(px(10.))
-        .child(icon(glyph, 18., t.accent))
-        .child(div().text_size(px(15.)).font_weight(FontWeight::SEMIBOLD).text_color(t.text).child(title))
+        .text_size(px(14.))
+        .line_height(px(20.))
+        .font_weight(FontWeight::SEMIBOLD)
+        .text_color(t.text)
+        .child(title.into())
 }
 
-/// A settings row: title and description on the left, a control on the right.
-pub fn setting_row(
+/// A card with a title, an explanation, and something at its right edge.
+pub fn setting(
     t: &Theme,
     title: impl Into<SharedString>,
-    desc: impl Into<SharedString>,
+    detail: impl Into<SharedString>,
     control: impl IntoElement,
 ) -> Div {
-    let desc: SharedString = desc.into();
+    let detail: SharedString = detail.into();
     div()
+        .w_full()
         .flex()
+        .flex_none()
         .items_center()
         .gap(px(16.))
-        .py(px(6.))
-        .child(
-            div()
-                .flex()
-                .flex_col()
-                .flex_1()
-                .min_w(px(0.))
-                .gap(px(2.))
-                .child(
-                    div()
-                        .text_size(px(14.))
-                        .font_weight(FontWeight::MEDIUM)
-                        .text_color(t.text)
-                        .child(title.into()),
-                )
-                .when(!desc.is_empty(), |d| {
-                    d.child(div().text_size(px(12.5)).text_color(t.text_3).child(desc))
-                }),
-        )
+        .px(px(16.))
+        .py(px(12.))
+        .rounded(px(R_CARD))
+        .bg(t.surface)
+        .child(div().flex().flex_col().flex_1().min_w(px(0.)).gap(px(2.)).child(heading(t, title)).when(
+            !detail.is_empty(),
+            |d| {
+                d.child(div().text_size(px(13.)).line_height(px(18.)).text_color(t.dim).child(detail.clone()))
+            },
+        ))
         .child(control)
 }
 
-pub fn separator(t: &Theme) -> Div {
-    div().w_full().h(px(1.)).bg(t.border)
+/// A card with a switch. All of it can be pressed, so all of it answers.
+pub fn switch_card(
+    id: impl Into<ElementId>,
+    t: &Theme,
+    title: &'static str,
+    detail: impl Into<SharedString>,
+    on: bool,
+) -> Stateful<Div> {
+    let hover = mix(t.surface, t.text, 0.035);
+    let ring = ring(t);
+    let knob = div()
+        .flex()
+        .flex_none()
+        .items_center()
+        .w(px(44.))
+        .h(px(24.))
+        .p(px(4.))
+        .rounded_full()
+        .bg(if on { t.accent } else { t.raised })
+        .when(on, |d| d.justify_end())
+        .child(div().size(px(16.)).rounded_full().bg(if on { t.on_accent } else { t.dim }));
+    setting(t, title, detail, knob)
+        .id(id)
+        .tab_index(0)
+        .hover(move |s| s.bg(hover))
+        .focus(move |s| s.shadow(ring))
 }
 
-pub fn kicker(t: &Theme, text: impl Into<SharedString>) -> Div {
-    let text: SharedString = text.into();
-    div()
-        .text_size(px(11.5))
-        .font_weight(FontWeight::SEMIBOLD)
-        .text_color(t.text_3)
-        .child(SharedString::from(text.to_uppercase()))
+/// A thin line at the right edge that says where in a list one is; nothing if all of it fits.
+/// `shown`: the height of what can be seen, `all`: of everything, `at`: how far it is scrolled.
+pub fn scroll_line(t: &Theme, shown: f32, all: f32, at: f32) -> Option<Div> {
+    if shown <= 0.0 || all <= shown + 1.0 {
+        return None;
+    }
+    let height = (shown * shown / all).max(28.0);
+    let top = (shown - height) * (at / (all - shown)).clamp(0.0, 1.0);
+    Some(
+        div()
+            .absolute()
+            .top(px(top))
+            .right(px(0.))
+            .w(px(3.))
+            .h(px(height))
+            .rounded_full()
+            .bg(alpha(t.dim, 0.6)),
+    )
 }
 
 struct Tip(SharedString);
@@ -259,14 +227,13 @@ impl Render for Tip {
             .max_w(px(420.))
             .px(px(10.))
             .py(px(6.))
-            .rounded(px(8.))
-            .bg(t.surface_3)
-            .border_1()
-            .border_color(t.border_strong)
+            .rounded(px(R_ROW))
+            .bg(t.raised)
             .shadow_md()
-            .text_size(px(12.5))
+            .text_size(px(12.))
+            .line_height(px(17.))
             .text_color(t.text)
-            .font_family(super::fonts().ui)
+            .font_family(FONT)
             .child(self.0.clone())
     }
 }

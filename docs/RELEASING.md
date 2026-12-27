@@ -5,7 +5,7 @@ IPTrail follows the same versioning and release convention as every Akulav deskt
 ## Versions
 
 - **[Semantic versioning](https://semver.org/)**: `MAJOR.MINOR.PATCH`. Breaking change (files, settings or command line that no longer work as before) → major; new feature → minor; fix → patch. Plain `X.Y.Z`: no pre-release suffixes.
-- **One version file**, the source of truth: `version` in `Cargo.toml` (`Cargo.lock` carries it too). The window footer, `--version`, the Windows file properties and the setup all come from it.
+- **One version file**, the source of truth: `version` in `Cargo.toml` (`Cargo.lock` carries it too). The about page, `--version`, the Windows file properties and the setup all come from it.
 - **`CHANGELOG.md`** in the [Keep a Changelog](https://keepachangelog.com/) layout. Work in progress goes under `## [Unreleased]`; a release turns it into `## [X.Y.Z] - YYYY-MM-DD`, with `### Added`, `### Changed`, `### Fixed`, `### Removed` or `### Security` subsections. The newest release is always at the top.
 - **The release commit** is titled `vX.Y.Z: <what changed, in a few words>` and tagged **`vX.Y.Z`**.
 

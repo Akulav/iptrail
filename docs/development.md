@@ -66,5 +66,5 @@ cargo run -- --demo
   for terminal use. Both call `iptrail::run()` in `src/lib.rs`.
 - **Tray:** implemented on Windows only (`src/ui/tray.rs`). Linux desktops vary
   too much in tray support; there the window simply minimizes.
-- **Fonts:** the UI uses Segoe UI / Cascadia Mono on Windows and Inter or Noto
+- **Fonts:** the UI uses Segoe UI on Windows (and Segoe MDL2 Assets for symbols) and Inter or Noto
   on Linux when installed, falling back to egui's bundled fonts.

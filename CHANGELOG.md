@@ -6,6 +6,24 @@ the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+
+- **A new look, the one of [Fast Apps](https://github.com/Akulav/fast-apps)**, in both windows: a side bar with Overview, History, Settings and About, flat cards without borders, the same colours, and larger, calmer type.
+- On Windows the title bar is part of the window. The minimise, maximise and close buttons keep their size and the snap layouts. The highlight in the side bar and in the history glides to what is under the mouse, unless animations are turned off in Windows.
+- The history has a page of its own, as a table with the time, place, provider and signals of every address. The overview shows as many of the latest changes as fit.
+- Settings are on one page, and a whole card can be pressed to flip its switch.
+- Looking for updates, the version and the links are on the About page. An update that is there also shows in the side bar.
+- The Windows app uses Windows' own symbols, so the bundled icon font (0.5 MB) is gone.
+
+### Added
+
+- Windows: `Tab` goes through everything that can be pressed and shows where it is, `Ctrl+Tab` opens the next page.
+
+### Fixed
+
+- Text that is too long for its place ends in "…" instead of being cut off.
+- `--legacy-ui` and Linux: with no network, the window says so instead of "Looking up your address…", and the project link leads to the repository's current address.
+
 ## [4.2.1] - 2026-12-27
 
 ### Changed

@@ -1,112 +1,118 @@
-//! Colours, type and sizes: the design tokens Akulav's apps share (auto-node's `app.css`), in a
-//! light and a dark set that follow the system's appearance.
+//! Colours and sizes: the ones of Fast Apps (`crates/common/src/theme.rs` there), in a dark and a
+//! light set that follow Windows.
 
-use gpui::{rgb, rgba, Hsla, WindowAppearance};
+use gpui::{rgb, Hsla, WindowAppearance};
 
-/// The full shared token set, kept identical across Akulav's apps even where this one uses fewer.
-#[allow(dead_code)]
 #[derive(Clone, Copy, Debug)]
 pub struct Theme {
-    pub bg: Hsla,
+    /// Behind everything.
+    pub background: Hsla,
+    /// Cards and the side bar.
     pub surface: Hsla,
-    pub surface_2: Hsla,
-    pub surface_3: Hsla,
-    pub sidebar: Hsla,
+    /// Buttons, what the mouse is over, the open page.
+    pub raised: Hsla,
+    pub line: Hsla,
     pub text: Hsla,
-    pub text_2: Hsla,
-    pub text_3: Hsla,
-    pub border: Hsla,
-    pub border_strong: Hsla,
+    pub dim: Hsla,
     pub accent: Hsla,
-    pub accent_hover: Hsla,
-    pub accent_soft: Hsla,
+    /// Text and symbols on the accent colour.
     pub on_accent: Hsla,
-    pub brand_a: Hsla,
-    pub brand_b: Hsla,
     pub good: Hsla,
-    pub good_soft: Hsla,
     pub warn: Hsla,
     pub bad: Hsla,
-    pub bad_soft: Hsla,
-    pub track: Hsla,
-    pub code_bg: Hsla,
-    pub code_text: Hsla,
-    /// Panels laid over the Play page's wallpaper.
-    pub glass: Hsla,
-    pub scrim: Hsla,
+    /// VPN, proxy, Tor, data center: not bad, but not plain either.
+    pub masked: Hsla,
+    pub heart: Hsla,
+    /// Tab was pressed last, not the mouse: show what has the focus.
+    pub keys: bool,
 }
 
-fn c(v: u32) -> Hsla {
-    rgb(v).into()
+/// Colours as 0xRRGGBB, before they become GPUI's.
+struct Set {
+    background: u32,
+    surface: u32,
+    raised: u32,
+    line: u32,
+    text: u32,
+    dim: u32,
+    accent: u32,
+    on_accent: u32,
+    good: u32,
+    warn: u32,
+    bad: u32,
+    masked: u32,
+    heart: u32,
 }
-fn ca(v: u32) -> Hsla {
-    rgba(v).into()
-}
+
+const DARK: Set = Set {
+    background: 0x0a0c11,
+    surface: 0x13161d,
+    raised: 0x262b36,
+    line: 0x1f242e,
+    text: 0xf2f4f8,
+    dim: 0x959cab,
+    accent: 0x2d6fe8,
+    on_accent: 0xffffff,
+    good: 0x3ecf8e,
+    warn: 0xffb340,
+    bad: 0xff6b6b,
+    masked: 0xa99cff,
+    heart: 0xff5c7a,
+};
+
+const LIGHT: Set = Set {
+    background: 0xf3f5f9,
+    surface: 0xffffff,
+    raised: 0xe2e7f0,
+    line: 0xdce1ea,
+    text: 0x14171f,
+    dim: 0x586072,
+    accent: 0x2563d9,
+    on_accent: 0xffffff,
+    good: 0x0f7f50,
+    warn: 0x955000,
+    bad: 0xc42b2b,
+    masked: 0x5a48d0,
+    heart: 0xe0345a,
+};
 
 impl Theme {
     pub fn light() -> Self {
-        Self {
-            bg: c(0xf4f6fa),
-            surface: c(0xffffff),
-            surface_2: c(0xf0f2f7),
-            surface_3: c(0xe5e8ef),
-            sidebar: ca(0xf7f8fccc),
-            text: c(0x141821),
-            text_2: c(0x4b5261),
-            text_3: c(0x7d8494),
-            border: ca(0x141e3c14),
-            border_strong: ca(0x141e3c26),
-            accent: c(0x2d6fe8),
-            accent_hover: c(0x3b7cf2),
-            accent_soft: ca(0x2d6fe81a),
-            on_accent: c(0xffffff),
-            brand_a: c(0x3a8dff),
-            brand_b: c(0x5e5ce6),
-            good: c(0x1f9d3e),
-            good_soft: ca(0x34c75924),
-            warn: c(0xb25e00),
-            bad: c(0xd70015),
-            bad_soft: ca(0xff3b301f),
-            track: c(0xe8e8ed),
-            code_bg: c(0x1d1d1f),
-            code_text: c(0xf5f5f7),
-            glass: ca(0xffffffe0),
-            scrim: ca(0x0a10204d),
-        }
+        Self::of(&LIGHT)
     }
 
     pub fn dark() -> Self {
+        Self::of(&DARK)
+    }
+
+    fn of(s: &Set) -> Self {
+        let c = |v: u32| rgb(v).into();
         Self {
-            bg: c(0x0a0c11),
-            surface: c(0x13161d),
-            surface_2: c(0x1b1f28),
-            surface_3: c(0x262b36),
-            sidebar: ca(0x0e1016c7),
-            text: c(0xf2f4f8),
-            text_2: c(0xc3c8d3),
-            text_3: c(0x868d9c),
-            border: ca(0xffffff14),
-            border_strong: ca(0xffffff26),
-            accent: c(0x5b9dff),
-            accent_hover: c(0x7cb1ff),
-            accent_soft: ca(0x5b9dff29),
-            on_accent: c(0x0a0c11),
-            brand_a: c(0x3a8dff),
-            brand_b: c(0x5e5ce6),
-            good: c(0x30d158),
-            good_soft: ca(0x30d15829),
-            warn: c(0xffb340),
-            bad: c(0xff6961),
-            bad_soft: ca(0xff453a2e),
-            track: c(0x2c2c2e),
-            code_bg: c(0x07080c),
-            code_text: c(0xf5f5f7),
-            glass: ca(0x13161de6),
-            scrim: ca(0x00000099),
+            background: c(s.background),
+            surface: c(s.surface),
+            raised: c(s.raised),
+            line: c(s.line),
+            text: c(s.text),
+            dim: c(s.dim),
+            accent: c(s.accent),
+            on_accent: c(s.on_accent),
+            good: c(s.good),
+            warn: c(s.warn),
+            bad: c(s.bad),
+            masked: c(s.masked),
+            heart: c(s.heart),
+            keys: false,
         }
     }
 
     pub fn for_appearance(a: WindowAppearance) -> Self {
+        // to look at the window in both without changing Windows' setting
+        #[cfg(debug_assertions)]
+        match std::env::var("IPTRAIL_THEME").as_deref() {
+            Ok("light") => return Self::light(),
+            Ok("dark") => return Self::dark(),
+            _ => {}
+        }
         match a {
             WindowAppearance::Light | WindowAppearance::VibrantLight => Self::light(),
             WindowAppearance::Dark | WindowAppearance::VibrantDark => Self::dark(),
@@ -119,13 +125,55 @@ pub fn alpha(color: Hsla, alpha: f32) -> Hsla {
     Hsla { a: color.a * alpha, ..color }
 }
 
-// Type: Segoe UI Variable on Windows 11 (Segoe UI on 10), Cascadia Mono for logs. System fonts,
-// so nothing is bundled.
-pub const FONT: &str = "Segoe UI Variable Text";
-pub const FONT_DISPLAY: &str = "Segoe UI Variable Display";
-pub const FONT_MONO: &str = "Cascadia Mono";
-pub const FONT_ICONS: &str = "Phosphor";
+/// `under` with a layer of `over` on it: a button under the mouse gets a little lighter, or darker
+/// in the light theme.
+pub fn mix(under: Hsla, over: Hsla, part: f32) -> Hsla {
+    under.blend(alpha(over, part))
+}
 
-// Corners: 16 px cards and dialogs, 10 px controls.
-pub const R_LG: f32 = 16.0;
-pub const R_SM: f32 = 10.0;
+// Windows' own fonts, so nothing is bundled.
+pub const FONT: &str = "Segoe UI";
+pub const FONT_SYMBOLS: &str = "Segoe MDL2 Assets";
+
+/// Corners: cards, buttons, things in a side bar, and small ones.
+pub const R_CARD: f32 = 12.0;
+pub const R_BUTTON: f32 = 10.0;
+pub const R_ITEM: f32 = 9.0;
+pub const R_ROW: f32 = 6.0;
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn contrast(a: u32, b: u32) -> f32 {
+        let light = |rgb: u32| {
+            let c = |shift: u32| {
+                let v = (rgb >> shift & 255) as f32 / 255.0;
+                if v <= 0.04045 {
+                    v / 12.92
+                } else {
+                    ((v + 0.055) / 1.055).powf(2.4)
+                }
+            };
+            0.2126 * c(16) + 0.7152 * c(8) + 0.0722 * c(0) + 0.05
+        };
+        let (a, b) = (light(a), light(b));
+        a.max(b) / a.min(b)
+    }
+
+    /// The contrast WCAG asks for in normal text.
+    #[test]
+    fn readable() {
+        for s in [DARK, LIGHT] {
+            for behind in [s.background, s.surface, s.raised] {
+                assert!(contrast(s.text, behind) >= 7.0);
+                assert!(contrast(s.dim, behind) >= 4.5);
+            }
+            assert!(contrast(s.on_accent, s.accent) >= 4.5);
+            for ink in [s.good, s.warn, s.bad, s.masked] {
+                assert!(contrast(ink, s.surface) >= 4.5, "{ink:x}");
+                assert!(contrast(ink, s.background) >= 4.5, "{ink:x}");
+            }
+        }
+    }
+}

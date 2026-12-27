@@ -1,5 +1,5 @@
-//! Colors, fonts and widget styling for the egui window (Linux, macOS, `--legacy-ui`): the dark set of the design
-//! tokens Akulav's apps share (auto-node's `app.css`), the same ones the GPUI window uses on Windows.
+//! Colors, fonts and widget styling for the egui window (Linux, `--legacy-ui`): the dark set of Fast Apps,
+//! the same one the GPUI window uses on Windows.
 
 use eframe::egui::{
     self, Color32, CornerRadius, FontData, FontDefinitions, FontFamily, FontId, Margin, Rect, Stroke,
@@ -7,29 +7,30 @@ use eframe::egui::{
 };
 use std::sync::Arc;
 
+/// Behind everything.
 pub const BG: Color32 = Color32::from_rgb(0x0A, 0x0C, 0x11);
+/// Cards and the side bar.
 pub const SURFACE: Color32 = Color32::from_rgb(0x13, 0x16, 0x1D);
-pub const SURFACE_HI: Color32 = Color32::from_rgb(0x1B, 0x1F, 0x28);
-pub const BORDER: Color32 = Color32::from_rgb(0x26, 0x2B, 0x36);
+/// Buttons, what the mouse is over, the open page.
+pub const RAISED: Color32 = Color32::from_rgb(0x26, 0x2B, 0x36);
+/// `RAISED` under the mouse.
+pub const RAISED_HOT: Color32 = Color32::from_rgb(0x38, 0x3D, 0x47);
+pub const LINE: Color32 = Color32::from_rgb(0x1F, 0x24, 0x2E);
 pub const TEXT: Color32 = Color32::from_rgb(0xF2, 0xF4, 0xF8);
-pub const MUTED: Color32 = Color32::from_rgb(0xC3, 0xC8, 0xD3);
-pub const FAINT: Color32 = Color32::from_rgb(0x86, 0x8D, 0x9C);
-/// Cards: Windows 11's card layer, one step above the window, with a hairline border.
-pub const GLASS: Color32 = SURFACE;
-pub const GLASS_BORDER: Color32 = BORDER;
-/// The accent for fills behind white text (selection, pressed controls).
-pub const ACCENT_FILL: Color32 = Color32::from_rgb(0x2D, 0x6F, 0xE8);
+pub const DIM: Color32 = Color32::from_rgb(0x95, 0x9C, 0xAB);
+pub const ACCENT: Color32 = Color32::from_rgb(0x2D, 0x6F, 0xE8);
+pub const GOOD: Color32 = Color32::from_rgb(0x3E, 0xCF, 0x8E);
+pub const WARN: Color32 = Color32::from_rgb(0xFF, 0xB3, 0x40);
+pub const BAD: Color32 = Color32::from_rgb(0xFF, 0x6B, 0x6B);
+/// VPN, proxy, Tor, data center: not bad, but not plain either.
+pub const MASKED: Color32 = Color32::from_rgb(0xA9, 0x9C, 0xFF);
+pub const HEART: Color32 = Color32::from_rgb(0xFF, 0x5C, 0x7A);
 
-pub const CYAN: Color32 = Color32::from_rgb(0x5B, 0x9D, 0xFF);
-pub const INDIGO: Color32 = Color32::from_rgb(0x5E, 0x5C, 0xE6);
-pub const GREEN: Color32 = Color32::from_rgb(0x30, 0xD1, 0x58);
-pub const AMBER: Color32 = Color32::from_rgb(0xFF, 0xB3, 0x40);
-pub const RED: Color32 = Color32::from_rgb(0xFF, 0x69, 0x61);
-
-/// 16 px cards, 10 px controls.
-pub const RADIUS: u8 = 16;
-/// Buttons and fields.
-pub const RADIUS_SM: u8 = 10;
+/// Corners: cards, buttons, things in the side bar, and small ones.
+pub const R_CARD: u8 = 12;
+pub const R_BUTTON: u8 = 10;
+pub const R_ITEM: u8 = 9;
+pub const R_ROW: u8 = 6;
 
 /// The window background in `rect`.
 pub fn paint_backdrop(painter: &egui::Painter, rect: Rect) {
@@ -58,56 +59,42 @@ pub fn apply(ctx: &egui::Context) {
         ]
         .into();
         style.spacing.item_spacing = egui::vec2(10.0, 8.0);
-        style.spacing.button_padding = egui::vec2(14.0, 7.0);
-        style.spacing.interact_size.y = 32.0;
+        style.spacing.button_padding = egui::vec2(18.0, 7.0);
+        style.spacing.interact_size.y = 34.0;
         style.spacing.window_margin = Margin::same(20);
+        style.spacing.scroll = egui::style::ScrollStyle::thin();
 
         let v = &mut style.visuals;
         v.dark_mode = true;
         v.panel_fill = BG;
         v.window_fill = SURFACE;
-        v.extreme_bg_color = Color32::from_rgb(0x1C, 0x1C, 0x1C); // text fields, like Windows 11's text boxes
-        v.faint_bg_color = SURFACE_HI;
-        v.window_stroke = Stroke::new(1.0, BORDER);
-        v.window_corner_radius = CornerRadius::same(RADIUS);
-        v.menu_corner_radius = CornerRadius::same(RADIUS_SM);
+        v.extreme_bg_color = BG; // text fields
+        v.faint_bg_color = SURFACE;
+        v.window_stroke = Stroke::NONE;
+        v.window_corner_radius = CornerRadius::same(R_CARD);
+        v.menu_corner_radius = CornerRadius::same(R_ROW);
         v.override_text_color = Some(TEXT);
-        v.hyperlink_color = CYAN;
-        v.selection.bg_fill = ACCENT_FILL;
-        v.selection.stroke = Stroke::new(1.0, CYAN);
-        v.warn_fg_color = AMBER;
-        v.error_fg_color = RED;
+        v.hyperlink_color = ACCENT;
+        v.selection.bg_fill = ACCENT;
+        v.selection.stroke = Stroke::new(1.0, ACCENT);
+        v.warn_fg_color = WARN;
+        v.error_fg_color = BAD;
 
-        // Windows 11's standard buttons: a light layer with a hairline border, a step lighter on hover.
-        let r = CornerRadius::same(RADIUS_SM);
+        // flat: no borders, a step lighter under the mouse
         for (w, fill, stroke) in [
-            (&mut v.widgets.noninteractive, SURFACE, BORDER),
-            (
-                &mut v.widgets.inactive,
-                Color32::from_rgba_premultiplied(15, 15, 15, 15),
-                Color32::from_rgba_premultiplied(24, 24, 24, 24),
-            ),
-            (
-                &mut v.widgets.hovered,
-                Color32::from_rgba_premultiplied(21, 21, 21, 21),
-                Color32::from_rgba_premultiplied(24, 24, 24, 24),
-            ),
-            (
-                &mut v.widgets.active,
-                Color32::from_rgba_premultiplied(11, 11, 11, 11),
-                Color32::from_rgba_premultiplied(24, 24, 24, 24),
-            ),
-            (&mut v.widgets.open, SURFACE_HI, BORDER),
+            (&mut v.widgets.noninteractive, SURFACE, LINE),
+            (&mut v.widgets.inactive, RAISED, Color32::TRANSPARENT),
+            (&mut v.widgets.hovered, RAISED_HOT, Color32::TRANSPARENT),
+            (&mut v.widgets.active, RAISED_HOT, Color32::TRANSPARENT),
+            (&mut v.widgets.open, RAISED, Color32::TRANSPARENT),
         ] {
             w.bg_fill = fill;
             w.weak_bg_fill = fill;
             w.bg_stroke = Stroke::new(1.0, stroke);
-            w.corner_radius = r;
+            w.corner_radius = CornerRadius::same(R_BUTTON);
+            w.expansion = 0.0;
+            w.fg_stroke = Stroke::new(1.0, TEXT);
         }
-        v.widgets.noninteractive.fg_stroke = Stroke::new(1.0, MUTED);
-        v.widgets.inactive.fg_stroke = Stroke::new(1.0, TEXT);
-        v.widgets.hovered.fg_stroke = Stroke::new(1.5, Color32::WHITE);
-        v.widgets.active.fg_stroke = Stroke::new(1.5, Color32::WHITE);
     });
 }
 

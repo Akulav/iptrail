@@ -73,7 +73,7 @@ impl TextInput {
     ) -> Self {
         let content: SharedString = text.into();
         Self {
-            focus_handle: cx.focus_handle(),
+            focus_handle: cx.focus_handle().tab_stop(true),
             content,
             placeholder: placeholder.into(),
             max_len: None,
@@ -501,9 +501,9 @@ impl Element for TextElement {
         let t = self.theme;
 
         let (display_text, text_color) = if content.is_empty() {
-            (input.placeholder.clone(), t.text_3)
+            (input.placeholder.clone(), t.dim)
         } else if input.disabled {
-            (content, t.text_3)
+            (content, t.dim)
         } else if input.invalid {
             (content, t.bad)
         } else {
@@ -650,28 +650,20 @@ impl TextInput {
             .w_full()
             .h(px(34.))
             .px(px(11.))
-            .rounded(px(super::theme::R_SM))
-            .bg(if self.disabled { t.surface_2 } else { t.surface })
+            .rounded(px(super::theme::R_BUTTON))
+            .bg(if self.disabled { t.surface } else { t.background })
             .border_1()
             .border_color(if self.invalid {
                 t.bad
             } else if focused {
                 t.accent
             } else {
-                t.border_strong
+                t.line
             })
-            .when(focused && !self.invalid, |d| {
-                d.shadow(vec![gpui::BoxShadow {
-                    color: alpha(t.accent, 0.25),
-                    offset: point(px(0.), px(0.)),
-                    blur_radius: px(0.),
-                    spread_radius: px(3.),
-                }])
-            })
-            .text_size(px(13.5))
+            .text_size(px(13.))
             .line_height(px(20.))
             .text_color(t.text)
-            .when(self.mono, |d| d.font_family(super::fonts().mono))
+            .when(self.mono, |d| d.font_family("Consolas"))
             .overflow_hidden()
             .child(TextElement { input: cx.entity(), theme: t })
     }

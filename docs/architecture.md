@@ -34,17 +34,18 @@ command line — sharing one monitoring engine.
 | `src/net/intel_cache.rs` | Location lookups per address, kept a week in `cache/intel.json` |
 | `src/notify.rs` | Desktop notifications |
 | `src/demo.rs` | Sample data for `--demo` (RFC 5737 addresses only) |
-| `src/gui/` | **Windows:** the GPUI window (`app.rs` dashboard, settings, footer, dialogs; `input.rs` text field; `theme.rs` shared design tokens; `widgets.rs`). Native title bar, full-size caption buttons. Falls back to egui if it can't open; `--legacy-ui` forces egui |
-| `src/ui/mod.rs` | The egui app (Linux, `--legacy-ui`): dashboard, settings, dialogs |
+| `src/gui/` | **Windows:** the GPUI window (`app.rs` side bar, title strip, dialogs, tray; `pages.rs` overview, history, settings, about; `glow.rs` the gliding highlight; `input.rs` text field; `theme.rs` the colours of Fast Apps; `widgets.rs`). It draws its own title bar and tells Windows which button is which (`WindowControlArea`), so snap layouts work. Falls back to egui if it can't open; `--legacy-ui` forces egui |
+| `src/ui/mod.rs` | The egui app (Linux, `--legacy-ui`): the same pages, with the system's title bar |
 | `src/ui/theme.rs` | Palette, fonts (system UI font when available), widget styling |
-| `src/ui/widgets.rs` | Cards, pills, chips, vector status glyphs |
+| `src/ui/widgets.rs` | Cards, buttons, switches, tags, symbols drawn as lines |
 | `src/ui/tray.rs` | Windows tray icon and menu |
 
 ## Threading
 
 - **Main thread** runs the window's event loop. On Windows (GPUI) the monitor, the
   updater and the tray wake the window through one channel; it redraws only then and
-  twice a minute for relative times, and not at all while hidden in the tray (tray
+  twice a minute for relative times, while the highlight under the mouse is moving
+  (a fraction of a second), and not at all while hidden in the tray (tray
   commands are still handled on wake-up). The egui window (`App::logic`) works as
   before: it is called every frame and while hidden.
 - **`iptrail-monitor`** does all network and disk I/O. It never holds the state
@@ -58,7 +59,7 @@ The last recorded entry in `history.jsonl` is loaded at startup and treated as
 the current address. If the first check returns something else, that is recorded
 as a change — so a switch that happened while IPTrail was closed is not missed.
 
-A failed check (all four providers down, no network) is reported in the footer
+A failed check (all four providers down, no network) is reported at the bottom of the overview
 and never recorded as a change.
 
 ### When it checks
