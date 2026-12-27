@@ -6,6 +6,12 @@ the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [4.2.1] - 2026-12-27
+
+### Changed
+
+- Releases have one file per system. The second copies under the names from before 4.2.0 are gone: IPTrail older than 4.2.0 can't update itself any more, download the current file once.
+
 ## [4.2.0] - 2026-12-22
 
 ### Changed

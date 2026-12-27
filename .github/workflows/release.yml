@@ -22,7 +22,7 @@ env:
   NAME: IPTrail
   WINDOWS: IPTrail-setup.exe
   LINUX: IPTrail-linux-x64
-  OLD_NAMES: "true"
+  OLD_NAMES: "false"
 
 jobs:
   checks:
